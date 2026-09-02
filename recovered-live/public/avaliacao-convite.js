@@ -1,7 +1,6 @@
 (() => {
-  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), token = params.get("token") || "", followup = params.get("followup") === "1";
+  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), token = params.get("token") || "";
   let rating = 0;
-  if (followup) $("followup-fields").hidden = false;
   async function api(name, input, mutation = false) {
     const options = { headers: { "content-type": "application/json" } }; let url = "/api/trpc/" + name;
     if (mutation) { options.method = "POST"; options.body = JSON.stringify({ json: input }); }
@@ -22,11 +21,6 @@
       let quote = $("quote").value.trim();
       if (!rating) throw Error("Escolha sua nota nas estrelas.");
       if (quote.length < 10) throw Error("Deixe uma mensagem sobre seu atendimento.");
-      if (followup) {
-        const reason = $("reason").value.trim(), doubts = $("doubts").value.trim();
-        if (!reason) throw Error("Conte por que decidiu pensar um pouco mais.");
-        quote += `\n\nMotivo para ainda não avançar:\n${reason}\n\nDúvidas ou pontos a esclarecer:\n${doubts || "Nenhuma dúvida informada."}`;
-      }
       await api("reviewInvites.submit", { token, rating, quote }, true);
       $("msg").className = "msg"; $("msg").textContent = "Muito obrigado! Sua avaliação foi enviada para análise."; $("send").disabled = true;
       document.querySelectorAll("input,textarea,.star").forEach(element => element.disabled = true);
