@@ -10,7 +10,7 @@ import {
   C as N,
   b as h,
 } from "./index-BIU-6RMI.js?v=20261009-setup-1";
-import { A as z } from "./AgentSidebar-BffvVO7a.js?v=20260907-menu2";
+import { A as z } from "./agent-navigation-slot.js?v=20260907-menu2";
 import { I as f } from "./input-maK0rC7f.js";
 import { P as G } from "./plus-DKqFfTiU.js";
 import { P as E } from "./pen-BtFcHMZL.js";
