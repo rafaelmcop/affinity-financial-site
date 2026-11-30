@@ -1,4 +1,4 @@
-import {openReplyNotificationPreferences} from './reply-notification-preferences.js?v=1';
+import {openReplyNotificationPreferences} from './reply-notification-preferences.js?v=2';
 import {renderMessageHistory,manualAgentMessage} from './agent-message-history.js?v=3';
 import {esc} from './recruitment-view.js?v=2';import {RECRUIT_STAGES} from './recruitment-tracking.js?v=3';
 const triggers=[['challenge_milestone','Lembrete de desafio ativo'],['once','Envio único em uma data'],['weekly','Mensagem recorrente semanal'],['stage_changed','Mudança de etapa'],['follow_up','Data de follow-up'],['challenge_due','Prazo de desafio']];
