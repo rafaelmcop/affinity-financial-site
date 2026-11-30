@@ -84,9 +84,9 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    const owner=String(message.owner||'').trim().toLowerCase(),taskKey=origin+'|'+owner;if(!owner)throw Error('Entre novamente no portal.');
    const existing=backgroundTasks.get(taskKey);
    if(existing&&!existing.finished){const current=await chrome.tabs.get(existing.tab).catch(()=>null);if(!current||!(current.url&&new URL(current.url).origin===origin&&new URL(current.url).pathname==='/agent-five-rings-sync.html'&&Boolean(current.incognito)===privateContext)||Date.now()-existing.started>480000){existing.finished=Date.now();existing.error='A leitura foi interrompida. Verifique sua conexão Five Rings.';if(current)await chrome.tabs.remove(existing.tab).catch(()=>{});}}
-   if(existing&&(!existing.finished||Date.now()-(existing.finished||existing.started)<(/etapas concluídas|retomar/i.test(existing.error||'')?60000:900000)))return {ok:true,processing:!existing.finished,error:existing.error||''};
+   if(existing&&(!existing.finished||!message.requested&&Date.now()-(existing.finished||existing.started)<(/etapas concluídas|retomar/i.test(existing.error||'')?60000:900000)))return {ok:true,processing:!existing.finished,error:existing.error||''};
    const task={started:Date.now(),finished:0,error:'',tab:null};backgroundTasks.set(taskKey,task);
-   try{const tab=await chrome.tabs.create({url:origin+'/agent-five-rings-sync.html?background=1',active:false,...tabWindow(sender.tab.windowId)});task.tab=tab.id;}catch(error){backgroundTasks.delete(taskKey);throw error;}
+   try{const tab=await chrome.tabs.create({url:origin+'/agent-five-rings-sync.html?background=1'+(message.requested?'&requested=1':'')+(message.manualConfirmed?'&confirmed=1':''),active:false,...tabWindow(sender.tab.windowId)});task.tab=tab.id;}catch(error){backgroundTasks.delete(taskKey);throw error;}
    return {ok:true,processing:true};
   }
   if(message.action==='open'){const tabs=(await chrome.tabs.query({url:base+'/*'})).filter(tab=>Boolean(tab.incognito)===privateContext);if(tabs.length>1)throw Error('Mantenha apenas uma aba Five Rings aberta neste modo de navegação.');if(tabs.length===1)await chrome.tabs.update(tabs[0].id,{active:true});else await chrome.tabs.create({url:base+'/account/dashboard',...tabWindow(sender.tab.windowId)});return {ok:true};}

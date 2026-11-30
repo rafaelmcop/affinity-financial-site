@@ -12,4 +12,5 @@ export function verifyTicketClaims(ticket, secret, now=Math.floor(Date.now()/100
 
 export function verifyTicket(ticket,secret,now){return verifyTicketClaims(ticket,secret,now).owner;}
 
-export const teamReplyReadScope=claims=>claims?.purpose==='agent_relationship'&&/^agent-team-[a-f0-9]{24}@affinity-whatsapp\.invalid$/.test(claims?.owner||'');
+export const teamSessionOwner=owner=>/^agent-team-[a-f0-9]{24}@affinity-whatsapp\.invalid$/.test(owner||'');
+export const teamReplyReadScope=claims=>claims?.purpose==='agent_relationship'&&teamSessionOwner(claims?.owner);

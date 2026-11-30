@@ -19,9 +19,10 @@ import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import whatsapp from 'whatsapp-web.js';
 import QRCode from 'qrcode';
-import {verifyTicketClaims,teamReplyReadScope} from './auth.mjs';
+import {verifyTicketClaims,teamReplyReadScope,teamSessionOwner} from './auth.mjs';
 import {sendText,sendMedia,sendErrorCode} from './send.mjs';
 import {normalizeMessage,serializedKey} from './message.mjs';
+import {teamMessageMetadata} from './team-message-metadata.mjs';
 import {mediaUpsert} from './media-record.mjs';
 import {installKeyCompatibility} from './compat.mjs';
 import {closeClient} from './close-client.mjs';
@@ -56,6 +57,8 @@ const mediaKind=mime=>mime?.startsWith('image/')?'image':mime?.startsWith('audio
 const mediaFilename=(filename,mime)=>filename||'arquivo'+({'audio/ogg':'.ogg','audio/mpeg':'.mp3','audio/mp4':'.m4a','audio/wav':'.wav','image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','video/mp4':'.mp4','video/webm':'.webm','application/pdf':'.pdf'}[String(mime||'').split(';')[0]]||'');
 const mediaKey=(owner,id)=>createHash('sha256').update(owner+'\0'+id).digest('hex');
 async function save(owner,m,providedMedia=null,portalSend=false){
+  if(!portalSend&&teamSessionOwner(owner)&&sessionPolicy(db,owner).mode==='send'){const metadata=teamMessageMetadata(owner,m,'send',Math.floor(Date.now()/1000),3);if(metadata)db.prepare(mediaUpsert).run(...metadata);return;}
+
   if(!portalSend&&!canReadConversations(db,owner))return;
   normalizeMessage(m);
   const chat=m.fromMe?m.to:m.from;
