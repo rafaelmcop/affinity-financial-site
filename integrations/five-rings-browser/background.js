@@ -13,7 +13,7 @@ async function nativeTableQueryOnce(type,tab){
    const limit=Date.now()+15000;
    while(Date.now()<limit){
     if(location.origin!=='https://portal.fiveringsfinancial.com'||location.pathname!=='/account/'+type)return {error:'A página de '+type+' pediu autenticação ou mudou de endereço.'};
-    const jq=window.jQuery,settings=jq?.fn?.dataTable?.settings;
+    const jq=window.jQuery,settings=jq?.fn?.dataTable?.settings||window.DataTable?.settings;
     for(const table of Array.from(settings||[])){
      const raw=typeof table.ajax==='string'?table.ajax:table.ajax?.url||table.sAjaxSource;
      if(!raw)continue;
@@ -29,7 +29,15 @@ async function nativeTableQueryOnce(type,tab){
       query.set(`columns[${i}][search][value]`,'');query.set(`columns[${i}][search][regex]`,'false');
      });
      (data.order||[]).forEach((o,i)=>{if(Number.isInteger(Number(o.column))&&['asc','desc'].includes(o.dir)){query.set(`order[${i}][column]`,String(o.column));query.set(`order[${i}][dir]`,o.dir);}});
-     if(type==='agents')for(const k of ['status','active','is_active','agent_status']){const value=data[k]??url.searchParams.get(k);if(value!==null&&value!==undefined&&/^(active|inactive|all|true|false|[0-9]{1,2})$/i.test(String(value)))query.set(k,String(value));}return {query:query.toString()};
+     if(type==='agents'){
+      // Preserve only native status filters, including Five Rings' status_id.
+      // Keep their actual bracket path rather than guessing a vendor query shape.
+      const statusKey=key=>/^(status|status_id|active|is_active|agent_status)$/i.test(key);
+      const scalar=value=>value!==null&&value!==undefined&&/^(active|inactive|all|true|false|[0-9]{1,2}|)$/i.test(String(value));
+      function filters(value,path='',depth=0){if(!value||typeof value!=='object'||depth>3)return;for(const[k,v]of Object.entries(value)){const next=path?path+'['+k+']':k;if(statusKey(k)&&scalar(v))query.set(next,String(v));else if(/^(filter|filters|extra|params|where)$/i.test(k))filters(v,next,depth+1);else if(/(?:^|\[)(status|status_id|active|is_active|agent_status)\]?$/.test(k)&&scalar(v))query.set(next,String(v));}}
+      filters(data);for(const [k,v]of url.searchParams)if(/(?:^|\[)(status|status_id|active|is_active|agent_status)\]?$/.test(k)&&scalar(v)&&!query.has(k))query.set(k,v);
+     }
+     return {query:query.toString()};
     }
     await new Promise(resolve=>setTimeout(resolve,200));
    }

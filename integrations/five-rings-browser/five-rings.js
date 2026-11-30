@@ -1,4 +1,4 @@
-(()=>{function remember(){for(const input of document.querySelectorAll('input[type=checkbox]'))if(/remember|trust.?device/i.test(input.name)&&!input.checked){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));}}remember();new MutationObserver(remember).observe(document.body,{childList:true,subtree:true});let running=false,deadline=0;const base='https://portal.fiveringsfinancial.com';function cleaned(html){const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('script,style,form,input,textarea,iframe,meta,link').forEach(x=>x.remove());doc.querySelectorAll('*').forEach(x=>{for(const a of [...x.attributes])if(a.name!=='class'&&a.name!=='href')x.removeAttribute(a.name);if(x.hasAttribute('href')){try{const u=new URL(x.getAttribute('href'),base);if(u.origin!==base||u.search||!/^\/account\/(clients|policies|agents)(?:\/[0-9a-f-]+)?$/.test(u.pathname))x.removeAttribute('href');else x.setAttribute('href',u.href);}catch{x.removeAttribute('href');}}});return doc.body.innerHTML;}
+(()=>{function remember(){for(const input of document.querySelectorAll('input[type=checkbox]'))if(/remember|trust.?device/i.test(input.name)&&!input.checked){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));}}remember();new MutationObserver(remember).observe(document.body,{childList:true,subtree:true});let running=false,deadline=0;const base='https://portal.fiveringsfinancial.com';function cleaned(html){const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('form').forEach(x=>x.replaceWith(...x.childNodes));doc.querySelectorAll('script,style,input,textarea,iframe,meta,link').forEach(x=>x.remove());doc.querySelectorAll('*').forEach(x=>{for(const a of [...x.attributes])if(a.name!=='class'&&a.name!=='href')x.removeAttribute(a.name);if(x.hasAttribute('href')){try{const u=new URL(x.getAttribute('href'),base);if(u.origin!==base||u.search||!/^\/account\/(clients|policies|agents)(?:\/[0-9a-f-]+)?$/.test(u.pathname))x.removeAttribute('href');else x.setAttribute('href',u.href);}catch{x.removeAttribute('href');}}});return doc.body.innerHTML;}
 async function read(path){
  let r,html;
  for(let attempt=0;attempt<2;attempt++){
@@ -50,16 +50,28 @@ async function collectTable(type,nativeQuery,cached=null){
 function progress(stage,processed=0,total=0){try{chrome.runtime.sendMessage?.({action:'readProgress',progress:{stage,processed,total}})?.catch(()=>{});}catch{}}
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(message.action!=='collect'||running)return;running=true;deadline=Date.now()+180000;
- const pages=[];let email='',capturedAt=Date.now();
+ const pages=[];let agentCaptureStatus='query_unavailable';let email='',capturedAt=Date.now();
  (async()=>{
   progress('dashboard');const dashboard=await read('/account/dashboard');if(dashboard.contentType!=='text/html')throw Error('Painel indisponível.');
-  if(location.origin===base&&location.pathname==='/account/dashboard'&&document.body?.innerHTML){const waitUntil=Date.now()+8000;while(!/total\s+credits/i.test(document.body.innerText||'')&&Date.now()<waitUntil)await new Promise(resolve=>setTimeout(resolve,250));dashboard.body=document.body.innerHTML;}
+  if(location.origin===base&&location.pathname==='/account/dashboard'&&document.body){const waitUntil=Date.now()+25000;while((!/total\s+credits/i.test(document.body.innerText||'')||!/leadership\s+retreat/i.test(document.body.innerText||''))&&Date.now()<waitUntil)await new Promise(resolve=>setTimeout(resolve,250));dashboard.body=document.body.innerHTML;}
   const cleanedDashboard=cleaned(dashboard.body);email=String(message.portalEmail||'').trim().toLowerCase();
   const matchedAccount=email&&cleanedDashboard.toLowerCase().includes(email);
   if(!email||(!matchedAccount&&message.manualConfirmed!==true))throw Error('Confirme que esta conta Five Rings pertence ao agente selecionado.');
   const resume=message.resume,canResume=matchedAccount&&resume?.owner===email&&Date.now()-resume.capturedAt>=0&&Date.now()-resume.capturedAt<600000&&Array.isArray(resume.pages)&&resume.pages.length<=63;
   const saved=new Map();if(canResume){capturedAt=resume.capturedAt;for(const page of resume.pages){try{const url=new URL(page.url);if(url.origin===base&&!url.search&&/^\/account\/(clients|policies|agents)(?:\/data|\/[0-9a-f-]+)$/.test(url.pathname)&&typeof page.body==='string'&&page.body.length<=2000000)saved.set(url.pathname,page);}catch{}}}
   pages.push({url:base+'/account/dashboard',body:cleanedDashboard,contentType:'text/html'});
+  if(message.queries?.agents){try{
+   agentCaptureStatus='reading';const original=new URLSearchParams(message.queries.agents),all=new URLSearchParams(original);
+   const statusKeys=[...original.keys()].filter(k=>/(?:^|\[)(?:status|status_id|active|is_active|agent_status)\]?$/.test(k));
+   for(const k of statusKeys)all.set(k,'');
+   let tables=[await collectTable('agents',all.toString())];
+   if(tables[0].recordsFiltered<tables[0].recordsTotal&&statusKeys.length){
+    const active=new URLSearchParams(original),inactive=new URLSearchParams(original);
+    for(const k of statusKeys){const value=original.get(k);const numeric=/^(?:[0-9]+)$/.test(value||'');active.set(k,numeric?'1':'active');inactive.set(k,numeric?'8':'inactive');}
+    tables=[await collectTable('agents',active.toString()),await collectTable('agents',inactive.toString())];
+   }
+   pages.push({url:base+'/account/agents/data',contentType:'application/json',body:JSON.stringify({tables})});agentCaptureStatus='captured';
+  }catch{agentCaptureStatus='read_failed';}}
   for(const type of ['clients','policies']){
    const nativeQuery=message.queries?.[type];if(!nativeQuery)throw Error('Consulta nativa de '+type+' indisponível.');
    let cached=null;try{cached=JSON.parse(saved.get('/account/'+type+'/data')?.body||'null');}catch{}
@@ -69,8 +81,8 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   let cursor=0,finished=0,failure=null;progress('details',finished,links.length);
   async function worker(){while(!failure&&cursor<links.length){const link=links[cursor++],path=new URL(link).pathname;try{let page=saved.get(path);if(!page){const detail=await read(path);if(detail.contentType!=='text/html')throw Error('Detalhe de cliente indisponível.');page={url:link,body:cleaned(detail.body),contentType:'text/html'};}pages.push(page);progress('details',++finished,links.length);}catch(error){failure ||= error;}}}
   await Promise.all(Array.from({length:Math.min(3,links.length)},()=>worker()));if(failure)throw failure;
-  if(message.queries?.agents&&deadline-Date.now()>20000){try{const tables=[],query=new URLSearchParams(message.queries.agents),opposite=new URLSearchParams(query),swap={active:'inactive',inactive:'active',true:'false',false:'true','1':'8','8':'1','0':'1'};let flipped=false;for(const k of ['status','active','is_active','agent_status'])if(swap[query.get(k)]){const value=query.get(k);opposite.set(k,['active','is_active'].includes(k)&&value==='1'?'0':swap[value]);flipped=true;}for(const native of [query,...flipped?[opposite]:[]])tables.push(await collectTable('agents',native.toString()));pages.push({url:base+'/account/agents/data',contentType:'application/json',body:JSON.stringify({tables})});}catch{}}
-  return {ok:true,snapshot:{version:1,agentRoster:message.agentRoster===true,capturedAt,portalEmail:email,manualConfirmed:message.manualConfirmed===true,pages}};
+
+  return {ok:true,snapshot:{version:1,agentRoster:true,agentCaptureStatus,connectorVersion:chrome.runtime.getManifest?.().version||'unpacked',capturedAt,portalEmail:email,manualConfirmed:message.manualConfirmed===true,pages}};
  })().then(reply).catch(error=>{
   const interrupted=/tempo total|demorou|timeout|timed out|Failed to fetch|NetworkError/i.test(error.message||'');
   const checkpoint=interrupted&&email&&pages.length?{owner:email,capturedAt,pages:pages.filter(p=>!p.url.endsWith('/dashboard'))}:undefined;
