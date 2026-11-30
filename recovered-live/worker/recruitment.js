@@ -7,7 +7,7 @@ import {directoryApi,syncInterviewDirectory} from './agent-directory.js';
 import {agentAutomationApi} from './agent-relationship-automations.js';
 import {recruitmentTracking,recruitmentChanges,trackingSummary} from './recruitment-tracking.js';
 import {boundedJson} from './security-boundary.js';
-const ASSETS=new Set(['recruitment-intake.js','reply-notification-preferences.js','agent-team-replies.js','agent-team-reply-notices.js','agent-team-whatsapp.js','agent-message-history.js','agent-directory.html','agent-directory.js','agent-directory.css','recruitment-notices.js','agent-relationship-messages.js','recruitment-management.js','recruitment-tracking.js','recruitment-content.js','recruitment-view.js','recruitment-console.js','recruitment.css','recruitment-console.html','recruitment-presentation.html']);
+const ASSETS=new Set(['recruitment-intake.js','reply-notification-preferences.js','agent-team-replies.js','agent-team-reply-notices.js','agent-message-history.js','agent-directory.html','agent-directory.js','agent-directory.css','recruitment-notices.js','agent-relationship-messages.js','recruitment-management.js','recruitment-tracking.js','recruitment-content.js','recruitment-view.js','recruitment-console.js','recruitment.css','recruitment-console.html','recruitment-presentation.html']);
 const page='/agentes/contratacao',api='/api/recruitment';
 const schema=new WeakMap();
 const fail=(message,status=400)=>Object.assign(Error(message),{status});

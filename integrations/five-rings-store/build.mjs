@@ -15,10 +15,10 @@ execFileSync('/usr/bin/python3',['-c',String.raw`
 from pathlib import Path
 import json,zipfile,sys
 repo=Path(sys.argv[1]);store=repo/'integrations/five-rings-store';source=repo/'integrations/five-rings-browser';nlg=repo/'integrations/national-life-browser'
-manifest=json.loads((source/'manifest.json').read_text());manifest.update(version='1.1.1',name='Affinity Carrier Connector',description='Sync authorized Five Rings and National Life records with your Affinity agent portal using your signed-in browser session.',minimum_chrome_version='112',icons={str(s):'assets/icon'+str(s)+'.png' for s in [16,32,48,128]},action={'default_title':'Affinity Five Rings Connector','default_popup':'consent.html'},homepage_url='https://www.affinityfc.org/five-rings-privacy.html')
+manifest=json.loads((source/'manifest.json').read_text());manifest.update(version='1.1.2',name='Affinity Carrier Connector',description='Sync authorized Five Rings and National Life records with your Affinity agent portal using your signed-in browser session.',minimum_chrome_version='112',icons={str(s):'assets/icon'+str(s)+'.png' for s in [16,32,48,128]},action={'default_title':'Affinity Five Rings Connector','default_popup':'consent.html'},homepage_url='https://www.affinityfc.org/five-rings-privacy.html')
 assert len(manifest['description'])<=132
 manifest['optional_host_permissions']=['https://www.nationallife.com/*']
-manifest['content_scripts'].append({'matches':['https://www.affinityfc.org/agentes/apps*','https://portal.affinityfc.org/agentes/apps*'],'js':['national-life-affinity.js']})
+manifest['content_scripts'].append({'matches':['https://www.affinityfc.org/agentes/*','https://portal.affinityfc.org/agentes/*'],'js':['national-life-affinity.js']})
 background=(source/'background.js').read_text();needle='  for(const [id,job]of jobs)';assert needle in background;background=background.replace(needle,"  if(['collectStart','backgroundStart'].includes(message.action))await requireStoreConsent();\n"+needle);background="importScripts('store-setup.js','national-life-background.js');\n"+background
 files={'manifest.json':json.dumps(manifest,indent=2).encode(),'background.js':background.encode(),**{n:(source/n).read_bytes() for n in ['affinity.js','five-rings.js']},**{n:(store/n).read_bytes() for n in ['consent.html','consent.js','store-setup.js']},**{'assets/icon'+str(s)+'.png':(store/'assets'/('icon'+str(s)+'.png')).read_bytes() for s in [16,32,48,128]}}
 files['national-life-background.js']=b'(()=>{\n'+(nlg/'background.js').read_bytes()+b'\n})();\n'

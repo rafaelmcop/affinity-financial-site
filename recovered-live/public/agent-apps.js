@@ -110,3 +110,6 @@ if(released.has('whatsapp'))void loadWhatsAppAccess();
 if(released.has('email'))void loadEmail();if(released.has('calendar'))void loadCalendar();document.getElementById('email-connect').addEventListener('submit',()=>setTimeout(loadEmail,2500));document.getElementById('calendar-connect').addEventListener('submit',()=>setTimeout(loadCalendar,2500));
 
 window.addEventListener("affinity-calendar-connected",()=>void loadCalendar());
+
+// The team channel is managed here alongside the existing work integrations.
+if($('team-whatsapp')){const teamApi=async(body)=>{const r=await fetch('/api/recruitment/agent-whatsapp',{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body?{'content-type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível acessar a conexão de agentes.');return data;};void teamApi().then(async data=>{if(!data.allowed)return;$('team-whatsapp').hidden=false;const module=await import('/team-whatsapp-integration.js?v=1');module.mountTeamWhatsAppIntegration($('team-whatsapp'),teamApi,data);}).catch(()=>{});}

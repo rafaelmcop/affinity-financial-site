@@ -1,4 +1,6 @@
 let job;
+let backgroundStarting=false;
+const backgroundAttempts = new Map();
 const result = { set textContent(message) { if (job) job.message = message; } };
 const base = 'https://www.nationallife.com';
 const listPath = '/agent/book-of-business/inforce-book/all-clients/all-clients-agent';
@@ -16,13 +18,13 @@ async function runOn(tab, func, ...args) {
   } finally { clearTimeout(timer); }
 }
 
-async function affinityRequest(origin, record) {
+async function affinityRequest(origin, record, expectedOwner) {
   if (location.origin !== origin) return null;
   const options = { cache: 'no-store', credentials: 'same-origin' };
   if (record) {
     options.method = 'POST';
     options.signal = AbortSignal.timeout(10000);
-    options.headers = { 'content-type': 'application/json' };
+    options.headers = { 'content-type': 'application/json', ...(expectedOwner?{'x-affinity-sync-owner':expectedOwner}:{}) };
     options.body = JSON.stringify(record);
   }
   const response = await fetch('/api/agent/nlg-pilot'+(record?'':'?fresh=1'), options);
@@ -249,6 +251,7 @@ async function goToListPage(tab, first) {
 }
 
 async function batch(affinity, origin, windowId) {
+  let expectedOwner;
   const listUrl = base + listPath;
   let listTab, detailsTab, expected = 0, saved = 0, matched = 0, differing = 0, failed = 0, pending = 0, reused = 0, duplicateRows = 0;
   const seen = new Map();
@@ -291,6 +294,8 @@ async function batch(affinity, origin, windowId) {
   try {
     const access = await runOn(affinity, affinityRequest, origin, null);
     if (!access?.allowed) throw Error('Piloto indisponível para esta conta.');
+    if(job.owner&&access.owner!==job.owner)throw Error('A conta mudou durante a sincronização.');
+    expectedOwner=access.owner;job.owner=access.owner;
     if(!access.pilot){
       const expectedNumber=String(access.writingNumber||'').trim().toUpperCase();
       if(!expectedNumber)throw Error('Cadastre seu número de agente NLG no portal antes de sincronizar.');
@@ -319,7 +324,7 @@ async function batch(affinity, origin, windowId) {
       const assignments = page.rows.flatMap(([number,,,,,agent])=>number&&agent?[{number:number.slice(0,30),agent:agent.slice(0,120)}]:[]);
       for(let index=0;index<assignments.length;index+=10){
         try{
-          const response=await runOn(affinity,affinityRequest,origin,{assignments:assignments.slice(index,index+10)});
+          const response=await runOn(affinity,affinityRequest,origin,{assignments:assignments.slice(index,index+10)},expectedOwner);
           if(!response?.saved)throw Error('Vínculos não confirmados pela Affinity.');
         }catch(error){note('Vínculos de agentes na página '+page.first,error.message);}
       }
@@ -376,7 +381,7 @@ async function batch(affinity, origin, windowId) {
           const input = { ...record, number, issueDate, status, product, detailUnavailable: Boolean(detailError) };
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
-              comparison = await runOn(affinity, affinityRequest, origin, input);
+              comparison = await runOn(affinity, affinityRequest, origin, input,expectedOwner);
               if (comparison?.saved) break;
               throw Error('A Affinity não confirmou o registro.');
             } catch (error) {
@@ -417,34 +422,45 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab;
   let url;
   try { url = new URL(sender.url); } catch { return; }
-  if (!tab || !origins.includes(url.origin) || url.pathname !== '/agentes/apps' || sender.frameId !== 0) return;
+  if (!tab || !origins.includes(url.origin) || (!url.pathname.startsWith('/agentes/')&&url.pathname!=='/carrier-sync-runner.html') || sender.frameId !== 0) return;
   if (message?.type === 'nlg-ready') {
     reply({ok:true,version:chrome.runtime.getManifest().version});
     return;
   }
   if (message?.type === 'nlg-progress') {
-    reply(job?.origin === url.origin && job.tabId === tab.id ? job : null);
+    reply(job?.owner && job.owner===message.owner && job.origin === url.origin && Boolean(job.incognito)===Boolean(tab.incognito) ? job : null);
     return;
   }
-  if (message?.type !== 'nlg-start') return;
-  if (job?.running) {
-    reply({ error: 'Já existe uma conferência em andamento nesta extensão.' });
-    return;
-  }
-  if (typeof requireNationalLifeConsent === 'function') {
-    requireNationalLifeConsent().then(()=>startJob(tab,url,reply)).catch(error=>reply({error:error.message}));
+  if (message?.type === 'nlg-background-start'||message?.type === 'nlg-start') {
+    const key=url.origin+'|'+Boolean(tab.incognito)+'|'+String(message.owner||'');
+    if(job?.running||backgroundStarting||message.type==='nlg-background-start'&&Date.now()-(backgroundAttempts.get(key)||0)<900000){reply({ok:true,processing:!!job?.running});return;}
+    backgroundAttempts.set(key,Date.now());backgroundStarting=true;
+    (async()=>{
+      if(typeof requireStoreConsent==='function')await requireStoreConsent();
+      if(typeof requireNationalLifeConsent==='function')await requireNationalLifeConsent();
+      const reader=await chrome.tabs.create({url:url.origin+'/carrier-sync-runner.html',active:false,windowId:tab.windowId});
+      try{
+        for(let i=0;i<80;i++){
+          const state=await chrome.tabs.get(reader.id);
+          if(state.status==='complete')break;
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+        startJob(reader,url,reply,true,String(message.owner||''));
+      }catch(error){await chrome.tabs.remove(reader.id).catch(()=>{});throw error;}
+    })().catch(error=>reply({ok:false,error:error.message})).finally(()=>{backgroundStarting=false;});
     return true;
   }
-  startJob(tab,url,reply);
+
 });
 
-function startJob(tab,url,reply) {
+function startJob(tab,url,reply,background=false,owner='') {
   if(job?.running){reply({error:'Já existe uma conferência em andamento nesta extensão.'});return;}
-  job = { running: true, origin: url.origin, tabId: tab.id, message: 'Verificando a sessão…', issues: [] };
+  job = { running: true, owner, origin: url.origin, tabId: tab.id, incognito:Boolean(tab.incognito), message: 'Verificando a sessão…', issues: [] };
   const keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo().catch(() => {}), 20000);
   void batch(tab, url.origin, tab.windowId).finally(() => {
     clearInterval(keepAlive);
     job.running = false;
+    if(background)void chrome.tabs.remove(tab.id).catch(()=>{});
   });
   reply({ ok: true });
 }
