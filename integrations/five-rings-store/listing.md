@@ -1,6 +1,6 @@
 # Chrome Web Store — Affinity Carrier Connector
 
-Updated 2026-11-30. Version 1.1.2 was uploaded to the existing publisher us.rafael@icloud.com and submitted for review. The dashboard confirmed “Revisão pendente”; automatic publication after approval is enabled. The prior published package was 1.1.0. Submission does not mean installed browsers have received 1.1.2 yet.
+Updated 2026-11-30. Version 1.1.3 was uploaded to the existing publisher us.rafael@icloud.com and submitted for review. The dashboard confirmed “Revisão pendente”; automatic publication after approval is enabled. The prior published package was 1.1.0. The pending 1.1.2 review was withdrawn to include rendered-credit capture, achieved-goal parsing, native status_id filters and early complete-team capture in 1.1.3. Submission does not mean installed browsers have received 1.1.3 yet.
 
 Store item: mgpnjfokklkcbgpmkcfhiadldijhapic
 Publisher: 16a125e2-2d7d-4c68-a28c-cb7b656e1d14
