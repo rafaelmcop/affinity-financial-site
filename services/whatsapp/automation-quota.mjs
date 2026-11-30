@@ -1,5 +1,5 @@
 const ready=new WeakSet();
-export const AUTOMATION_LIMITS=Object.freeze({birthday:5,meeting:15,agent:15});
+export const AUTOMATION_LIMITS=Object.freeze({birthday:5,meeting:15});
 export const AUTOMATION_INTERVAL_MS=180000;
 export const automationDay=now=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 function schema(db){if(ready.has(db))return;db.exec('CREATE TABLE IF NOT EXISTS automatic_send_quota(session TEXT NOT NULL,day TEXT NOT NULL,event TEXT NOT NULL,requestId TEXT NOT NULL,kind TEXT NOT NULL,createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(session,day,event));CREATE INDEX IF NOT EXISTS automatic_send_recent ON automatic_send_quota(session,createdAt)');ready.add(db);}
@@ -15,6 +15,7 @@ export function reserveAutomation(db,session,input,recipient,now=new Date(),scop
  schema(db);
  const event=kind==='agent'?'agent:'+input.requestId+':'+recipient:kind==='birthday'?'birthday:'+recipient:'meeting:'+input.meetingId+':'+input.stage+':'+recipient;
  if(db.prepare('SELECT requestId FROM automatic_send_quota WHERE session=? AND day=? AND event=?').get(session,day,event))return {allowed:false,code:'automation_duplicate'};
+ if(dedicated){const row=db.prepare('INSERT OR IGNORE INTO automatic_send_quota(session,day,event,requestId,kind,createdAt) VALUES(?,?,?,?,?,?)').run(session,day,event,input.requestId,kind,now.toISOString());return row.changes?{allowed:true,kind,day}:{allowed:false,code:'automation_duplicate'};}
  const count=()=>Number(db.prepare('SELECT count(*) n FROM automatic_send_quota WHERE session=? AND day=? AND kind=?').get(session,day,kind).n);
  if(count()>=limit)return {allowed:false,kind,limit,code:'automation_daily_limit'};
  const retryAfterSeconds=spacing(db,session,now);if(retryAfterSeconds)return {allowed:false,kind,code:'automation_spacing',retryAfterSeconds};
