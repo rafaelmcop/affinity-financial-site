@@ -1,3 +1,4 @@
+import {meetingReschedule} from './meeting-reschedule.js';
 import {testimonialThumbnailRoute} from './testimonial-thumbnails.js';
 import {agentTestimonialSharing} from './agent-testimonial-sharing.js';
 import {testimonialPagesRoute} from './testimonial-pages.js';
@@ -45826,6 +45827,7 @@ Affinity Financial Consulting`,
     if(name==='agent.saveMeetingCrm'&&request.method!=='POST')return trpcError('Use POST.','METHOD_NOT_SUPPORTED',405);
     try{await ensureCalendlyTables(env);return trpcResult(await meetingCrm(env,adminEmail.toLowerCase(),input,delegation?.actorEmail||adminEmail,name==='agent.saveMeetingCrm'));}catch(error){return trpcError(error.message,error.status===404?'NOT_FOUND':'BAD_REQUEST',error.status||400);}
   }
+  if(name==='agent.prepareMeetingReschedule'){if((await getSession(request,env,ADMIN_COOKIE))?.auditAccess)return trpcError('Reagendamento indisponível durante auditoria.','FORBIDDEN',403);try{await ensureCalendlyTables(env);return trpcResult(await meetingReschedule(env,adminEmail.toLowerCase(),Number(input.id),{meeting:(owner,id)=>ownMeeting(env,owner,id),uuid:calendlyUuid,decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),read:(token,path)=>calendlyRequest(token,path,{signal:AbortSignal.timeout(12000)})}));}catch(error){return trpcError(error.message);}}
   if(name==='agent.weekMeetings'||name==='agent.meetingDetail'){
     try{await ensureCalendlyTables(env);if(name==='agent.weekMeetings')return trpcResult(await weeklyMeetings(env,adminEmail,input));const meeting=await ownMeeting(env,adminEmail,input.id);if(meeting)meeting.responsibleAgent=await env.DB.prepare('SELECT name,email,contactEmail,phone,whatsapp,messageSignature FROM adminAccounts WHERE lower(email)=?').bind(adminEmail.toLowerCase()).first();return trpcResult(meeting);}catch(error){return trpcError(error.message);}
   }
