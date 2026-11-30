@@ -167,20 +167,9 @@ function describeApplicationParent(row,parent,feminine=false){
           '<option value="">Selecione</option>' +
           states.map(x => `<option>${x}</option>`).join(""))
     );
-  document.head.insertAdjacentHTML(
-    "beforeend",
-    "<style>.side details{display:block}.side summary{display:block;list-style:none;padding:11px 13px;border-radius:9px;color:#d1d5db;cursor:pointer}.side summary::-webkit-details-marker{display:none}.side details .sub{display:grid!important;grid-template-columns:1fr!important;gap:5px;margin:4px 0 6px 14px!important;padding-left:10px!important}.side details .sub a{display:block!important;width:100%;white-space:normal}.menu-badge{float:right;min-width:22px;border-radius:99px;background:#ef4444;color:#fff;padding:2px 7px;text-align:center;font-size:11px;font-weight:900}.nav-divider{border-top:1px solid #ffffff18;margin:10px 0}.logout-link{color:#fca5a5!important}.field-error{color:#fca5a5!important}.field-error input,.field-error select,.field-error textarea,.section-error{border:2px solid #ef4444!important;box-shadow:0 0 0 3px #ef444426!important}.menu-toggle{display:none!important}@media(max-width:899px){.side nav{display:none!important;grid-template-columns:1fr!important}.side.open nav{display:grid!important}.menu-toggle{display:block!important;position:absolute;right:16px;top:16px}}</style>"
-  );
-  const side = document.querySelector(".side"),
-    agentNav = side.querySelector("nav");
-  agentNav.innerHTML = `<a href="/agentes/dashboard">Início</a><details><summary>CRM</summary><div class="sub"><a href="/agentes/crm?setor=clients">Clientes</a><a href="/agentes/crm?setor=followup">Follow-up</a><a href="/agentes/crm?setor=new_business">New Business</a><a href="/agentes/crm?setor=inforce">INFORCE</a><a href="/agentes/mensagens">Mensagens e automações</a></div></details><details open><summary class="active">Aplicações</summary><div class="sub"><a class="active" href="/agent-applications">Novas aplicações</a><a href="/agentes/clientes">INFORCE</a></div></details><a href="/agentes/email">E-mail <span id="application-email-badge" class="menu-badge" hidden></span></a><a href="/agentes/apolices">Apólices</a><a href="/agentes/tarefas">Tarefas</a><a href="/agentes/avaliacoes">Avaliações</a><a href="/agent-review-invites.html">Solicitar avaliação</a><a href="/agentes/configuracoes">Configurações</a><div class="nav-divider"></div><a href="/">Site principal</a><a href="#" class="logout-link" data-agent-logout>Sair</a>`;
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "menu-toggle";
-  toggle.textContent = "☰";
-  toggle.setAttribute("aria-label", "Abrir menu");
-  toggle.onclick = () => side.classList.toggle("open");
-  side.prepend(toggle);
+  // Navigation and logout belong to the shared portal menu. Form startup must
+  // not depend on legacy sidebar elements that are removed by the Worker.
+  document.head.insertAdjacentHTML('beforeend','<style>.field-error{color:#a21d2a!important}.field-error input,.field-error select,.field-error textarea,.section-error{border:2px solid #c52c3b!important;box-shadow:0 0 0 3px #c52c3b20!important}</style>');
   function updateParents() {
     for (const parent of ["father", "mother"]) {
       const value = $(parent + "Living").value.toLowerCase();
@@ -379,22 +368,6 @@ function describeApplicationParent(row,parent,feminine=false){
       );
     return data;
   }
-  document.querySelector("[data-agent-logout]").onclick = async e => {
-    e.preventDefault();
-    try {
-      await api("auth.logout", {}, true);
-    } catch {}
-    localStorage.removeItem("agentSession");
-    location.href = "/agentes";
-  };
-  api("agent.pendingCounts", { mailOnly: true })
-    .then(counts => {
-      const badge = $("application-email-badge"),
-        total = Number(counts?.newMessages || 0);
-      badge.textContent = total > 99 ? "99+" : total;
-      badge.hidden = !total;
-    })
-    .catch(() => {});
   function notice(message, error = false, critical = false, applicationId = Number($("id").value)) {
     const b = $("notice");
     const technical=/signal timed out|TimeoutError/i.test(String(message));
