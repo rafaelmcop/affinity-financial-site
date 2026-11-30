@@ -117,7 +117,7 @@ import {recordPortalInteraction,interactionSchema} from './portal-interactions.j
 import {birthdayAlerts} from './birthday-alerts.js';
 import {deletePortalUser,ensureUserDeletionSchema} from './user-deletion.js';
 import {auditSchema,syncAllWhatsappAudit,syncWhatsappAudit,matchedClient} from './whatsapp-audit.js';
-import {personalEmailPredicate,personalActivityPredicate,clientAutomations} from './client-communication.js';
+import {personalEmailPredicate,clientEmailHistoryPredicate,automaticEmailPredicate,personalActivityPredicate,clientAutomations} from './client-communication.js';
 import {welcomeTemplate,saveWelcomeTemplate} from './welcome-template.js';
 import {automationCycle,completeAutomationCycle} from './automation-cycles.js';
 import {weeklyMeetings,ownMeeting} from './weekly-calendar.js';
@@ -44445,7 +44445,7 @@ Detalhes: ${details}` : ""}`;
     ).bind(clientId, adminEmail.toLowerCase()).first();
     if (!owned) return trpcError("Cliente n\xE3o encontrado", "NOT_FOUND", 404);
     const rows = await env.DB.prepare(
-      "SELECT id,agentEmail,clientId,direction,externalId,subject,substr(coalesce(body,''),1,5000) AS body,fromEmail,toEmail,sentAt,readAt,visibility,CASE WHEN visibility='automation' THEN 1 ELSE 0 END AS isAutomatic FROM clientEmails e WHERE clientId=? AND lower(agentEmail)=? AND "+personalEmailPredicate+" AND deletedAt IS NULL ORDER BY sentAt DESC,id DESC LIMIT 50"
+      "SELECT id,agentEmail,clientId,direction,externalId,subject,substr(coalesce(body,''),1,5000) AS body,fromEmail,toEmail,sentAt,readAt,visibility,CASE WHEN "+automaticEmailPredicate+" THEN 1 ELSE 0 END AS isAutomatic FROM clientEmails e WHERE clientId=? AND lower(agentEmail)=? AND "+clientEmailHistoryPredicate+" AND deletedAt IS NULL ORDER BY sentAt DESC,id DESC LIMIT 50"
     ).bind(clientId, adminEmail.toLowerCase()).all();
     return trpcResult(
       await Promise.all(rows.results.map(async (row) => withEmailAttachments(env,adminEmail.toLowerCase(),{
