@@ -216,7 +216,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='/send'&&req.method==='POST'){
       const input=await body(req,11500000);
-      if(!sendAllowed(process.env,input))return reply({error:'Envios bloqueados até confirmação do responsável.',code:'sending_disabled'},403);
+      if(!sendAllowed(process.env,input,claims))return reply({error:'Envios bloqueados até confirmação do responsável.',code:'sending_disabled'},403);
       if(s?.state!=='ready')return reply({error:'Conecte o WhatsApp primeiro.'},409);
       const chat=String(input.chat||''),text=String(input.text||'').trim(),requestId=String(input.requestId||''),media=input.media;
       const validDocument=media?.kind==='file'&&((media.mime==='application/pdf'&&/\.pdf$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'&&/\.xlsx$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.ms-excel'&&/\.xls$/i.test(String(media.filename||''))));
@@ -225,7 +225,7 @@ const server=http.createServer(async(req,res)=>{
       const old=db.prepare('SELECT state,messageId FROM sends WHERE owner=? AND requestId=?').get(owner,requestId);
       if(old)return reply({...old,...(old.state==='sent'?{}:{error:'Este envio ainda não foi confirmado. Confira no celular antes de tentar novamente.'})},old.state==='sent'?200:old.state==='pending'&&req.headers.prefer==='respond-async'?202:409);
       if(s.busy||Date.now()-s.lastSend<3000)return reply({error:'Aguarde o envio atual.'},429);
-      const automatic=reserveAutomation(db,s.number?'number:'+s.number:owner,input,chat);if(!automatic.allowed)return reply({error:automatic.code==='automation_daily_limit'?'Limite diário de '+automatic.limit+(automatic.kind==='birthday'?' aniversários':' avisos de reunião')+' atingido. Nenhum envio realizado.':automatic.code==='automation_duplicate'?'Este aviso automático já foi processado.':automatic.code==='automation_spacing'?'Aguardando o intervalo de 3 minutos entre avisos automáticos.':'Aviso automático expirado ou não permitido.',code:automatic.code,retryAfterSeconds:automatic.retryAfterSeconds||null,notSent:true},429);
+      const automatic=reserveAutomation(db,s.number?'number:'+s.number:owner,input,chat,new Date(),claims);if(!automatic.allowed)return reply({error:automatic.code==='automation_daily_limit'?'Limite diário de '+automatic.limit+(automatic.kind==='birthday'?' aniversários':' avisos de reunião')+' atingido. Nenhum envio realizado.':automatic.code==='automation_duplicate'?'Este aviso automático já foi processado.':automatic.code==='automation_spacing'?'Aguardando o intervalo de 3 minutos entre avisos automáticos.':'Aviso automático expirado ou não permitido.',code:automatic.code,retryAfterSeconds:automatic.retryAfterSeconds||null,notSent:true},429);
       s.busy=true;
       db.prepare("INSERT INTO sends(owner,requestId,state) VALUES(?,?,'pending')").run(owner,requestId);
       const perform=async()=>{try{
