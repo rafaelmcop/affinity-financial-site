@@ -19,7 +19,7 @@ import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import whatsapp from 'whatsapp-web.js';
 import QRCode from 'qrcode';
-import {verifyTicketClaims} from './auth.mjs';
+import {verifyTicketClaims,teamReplyReadScope} from './auth.mjs';
 import {sendText,sendMedia,sendErrorCode} from './send.mjs';
 import {normalizeMessage,serializedKey} from './message.mjs';
 import {mediaUpsert} from './media-record.mjs';
@@ -127,7 +127,7 @@ const server=http.createServer(async(req,res)=>{
     if(affiliateOwner(owner)&&!['/connect','/status','/all-contacts','/disconnect'].includes(action))return reply({error:'Ação indisponível para importação de afiliado.'},403);
     if(action==='/send-status'&&req.method==='GET'){const id=url.searchParams.get('requestId')||'';if(!/^[-a-f0-9]{36}$/.test(id))return reply({error:'Identificador inválido.'},400);const row=db.prepare('SELECT state,messageId,errorCode,failureStage,errorHint FROM sends WHERE owner=? AND requestId=?').get(owner,id);return reply(row?{...row,...(row.state==='uncertain'?{error:sendFailureText(row.errorCode)}:{})}:{state:'not_found'},row?200:404);}
     if(action==='/audit-ack'&&req.method==='POST'){try{return reply(acknowledgeArchive(db,owner,await body(req,128000)));}catch{return reply({error:'Confirmação de arquivo inválida.'},400);}}
-    if(action==='/audit'&&req.method==='GET')return reply(auditMessages(db,owner,url.searchParams.get('cursor'),url.searchParams.get('phone'),policy.mode==='send'));
+    if(action==='/audit'&&req.method==='GET'){const team=teamReplyReadScope(claims);return reply({...auditMessages(db,owner,url.searchParams.get('cursor'),url.searchParams.get('phone'),policy.mode==='send'&&!team),...(team?{receivedIncluded:true}:{})});}
     if(action==='/connect'&&req.method==='POST'){await connect(owner);return reply({ok:true});}
     const s=sessions.get(owner);if(s)s.lastSeen=Date.now();
     if(action==='/status'&&req.method==='GET')return reply({mode:policy.mode,connectionId:s?.startedAt?String(s.startedAt):null,state:s?.state||'disconnected',number:s?.number||null,qr:s?.qr&&Date.now()-s.qrAt<45000?await QRCode.toDataURL(s.qr,{width:280,margin:2}):null});
