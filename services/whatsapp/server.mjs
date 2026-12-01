@@ -1,3 +1,4 @@
+import {sharedContactBody} from './shared-contact-body.mjs';
 import {policySchema,sessionPolicy,acceptPolicy,canReadConversations,bridgeActionAllowed} from './session-policy.mjs';
 import {reserveAutomation} from './automation-quota.mjs';
 import {retentionSchema,acknowledgeArchive,pruneMessages} from './message-retention.mjs';
@@ -79,7 +80,7 @@ async function save(owner,m,providedMedia=null,portalSend=false){
     }catch(error){state='download_failed';console.error(JSON.stringify({event:'whatsapp_media_download_failed',name:error?.name,reason:String(error?.message||'').replace(/https?:\/\/\S+/g,'[url]').replace(/\b\d{8,}\b/g,'[id]').slice(0,400)}));}
   }
   const label=kind==='image'?'Imagem':kind==='audio'?'Áudio':kind==='video'?'Vídeo':filename?'Arquivo: '+filename:'Anexo',fallback=m.hasMedia?'['+label+(state==='too_large'?' maior que o limite de armazenamento':state==='download_failed'?' não pôde ser baixado':state!=='ready'?' não disponível':'')+']':'';
-  db.prepare(mediaUpsert).run(owner,m.id._serialized,chat,String(m.body||fallback).slice(0,12000),m.fromMe?'sent':'received',Number(m.timestamp)||Math.floor(Date.now()/1000),Number(m.ack)||0,key,mime,filename,kind,size,state);
+  db.prepare(mediaUpsert).run(owner,m.id._serialized,chat,sharedContactBody(m,fallback),m.fromMe?'sent':'received',Number(m.timestamp)||Math.floor(Date.now()/1000),Number(m.ack)||0,key,mime,filename,kind,size,state);
 }
 const affiliateOwner=owner=>/^affiliate-\d+@affinity-whatsapp\.invalid$/.test(owner);
 const connecting=new Map();

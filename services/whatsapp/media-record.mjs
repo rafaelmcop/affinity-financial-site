@@ -2,6 +2,7 @@
 // Conversely, a late metadata-only event must never hide already stored media.
 export const mediaUpsert = `INSERT INTO messages(owner,id,chat,body,direction,stamp,ack,mediaKey,mime,filename,mediaKind,mediaSize,mediaState) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET
 ack=MAX(messages.ack,excluded.ack),
+body=CASE WHEN excluded.body LIKE '%BEGIN:VCARD%' THEN excluded.body ELSE messages.body END,
 mediaKey=COALESCE(excluded.mediaKey,messages.mediaKey),
 mime=CASE WHEN excluded.mediaKey IS NOT NULL OR messages.mediaKey IS NULL THEN COALESCE(excluded.mime,messages.mime) ELSE messages.mime END,
 filename=CASE WHEN excluded.mediaKey IS NOT NULL OR messages.mediaKey IS NULL THEN COALESCE(excluded.filename,messages.filename) ELSE messages.filename END,

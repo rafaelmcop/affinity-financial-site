@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {sharedContactBody} from './shared-contact-body.mjs';
+test('shared contact bundles preserve every vCard instead of losing all but the caption',()=>{const cards=['BEGIN:VCARD\nFN:First\nTEL:+12025550101\nEND:VCARD','BEGIN:VCARD\nFN:Second\nTEL:+12025550102\nEND:VCARD'];assert.equal(sharedContactBody({body:'2 contacts',vCards:cards}),cards.join('\n'));assert.equal(sharedContactBody({body:'plain text'}),'plain text');assert.equal(sharedContactBody({},'[Anexo]'),'[Anexo]');});
