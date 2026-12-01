@@ -1,3 +1,4 @@
+import {requiredPostalAddress,makeBoxSeal,combineThermalDocuments} from './policy-box-seal.js?v=1';
 import {requiredClientName,makeThankYouLetter,loadLetterFontkit} from './policy-print-kit.js?v=1';
 import QRCode from './vendor/qrcode.mjs';
 const clean=value=>String(value||'').normalize('NFC').replace(/[^\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/g,'').trim();
@@ -24,22 +25,27 @@ export async function makePolicyLabel(agent,clientName,logoBytes){
 }
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);let agent=null;
- $('personal-label-open')?.addEventListener('click',async()=>{$('personal-label-dialog').showModal();$('personal-agent').textContent='Carregando seus dados…';$('label-status').textContent='';$('personal-label-download').disabled=true;try{const r=await fetch('/api/materials/personalization',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível carregar seu perfil.');agent=data;$('personal-agent').textContent=[agent.name,agent.phone,agent.email].filter(Boolean).join(' · ');if(!agent.phone&&!agent.email)throw Error('Adicione seu telefone ou e-mail profissional em Perfil antes de gerar a etiqueta.');$('personal-label-download').disabled=false;}catch(e){$('personal-agent').textContent=e.message;}});
+ $('personal-label-open')?.addEventListener('click',async()=>{$('personal-label-dialog').showModal();$('personal-agent').textContent='Carregando seus dados…';$('label-status').textContent='';$('personal-label-download').disabled=true;try{const r=await fetch('/api/materials/personalization',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível carregar seu perfil.');agent=data;$('seal-sender-name').value=agent.senderName||agent.name||'';$('seal-sender-address').value=agent.senderAddress||'';$('personal-agent').textContent=[agent.name,agent.phone,agent.email].filter(Boolean).join(' · ');if(!agent.phone&&!agent.email)throw Error('Adicione seu telefone ou e-mail profissional em Perfil antes de gerar a etiqueta.');$('personal-label-download').disabled=false;}catch(e){$('personal-agent').textContent=e.message;}});
  $('personal-label-cancel')?.addEventListener('click',()=>$('personal-label-dialog').close());
  let downloads=[];
  const clearDownloads=()=>{for(const url of downloads)URL.revokeObjectURL(url);downloads=[];$('print-files').hidden=true;};
- $('label-client')?.addEventListener('input',()=>{clearDownloads();$('label-client').setCustomValidity('');$('label-status').textContent='';});
+ const fields=['label-client','label-client-address','seal-sender-name','seal-sender-address'];
+ for(const id of [...fields,'label-output-mode'])$(id).addEventListener(id==='label-output-mode'?'change':'input',()=>{clearDownloads();$(id).setCustomValidity('');$('label-status').textContent='';});
  $('personal-label-download')?.addEventListener('click',async()=>{
-  const button=$('personal-label-download');let name;
-  try{name=requiredClientName($('label-client').value);}catch(error){$('label-client').setCustomValidity(error.message);$('label-client').reportValidity();$('label-status').textContent=error.message;return;}
-  button.disabled=true;$('label-client').disabled=true;clearDownloads();$('label-status').textContent='Preparando a etiqueta e a carta…';
+  const button=$('personal-label-download');let values=[];
+  for(const id of fields){try{values.push((id.includes('address')?requiredPostalAddress:requiredClientName)($(id).value));}catch(error){const details=$(id).closest('details');if(details)details.open=true;$(id).setCustomValidity(error.message);$(id).reportValidity();$('label-status').textContent=error.message;return;}}
+  const [name,address,senderName,senderAddress]=values,combined=$('label-output-mode').value==='combined';
+  button.disabled=true;for(const id of [...fields,'label-output-mode'])$(id).disabled=true;clearDownloads();$('label-status').textContent='Preparando os documentos…';
   try{
    const read=async path=>{const response=await fetch(path);if(!response.ok)throw Error('Não foi possível carregar o modelo de impressão. Tente novamente.');return response.arrayBuffer()};
    const [logo,template,font,fontkit]=await Promise.all([read('/policy-welcome-logo.png'),read('/print-templates/thank-you-letter-v1.pdf'),read('/print-templates/Caladea-Regular.ttf'),loadLetterFontkit()]);
-   const label=await makePolicyLabel(agent,name,logo),letter=await makeThankYouLetter(template,name,font,fontkit),slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
-   for(const [id,bytes,filename]of [['download-label',label,'etiqueta-'+slug+'.pdf'],['download-letter',letter,'carta-de-agradecimento-'+slug+'.pdf']]){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));downloads.push(url);$(id).href=url;$(id).download=filename;}
-   $('print-files').hidden=false;$('label-status').textContent='Dois PDFs prontos. Baixe separadamente e escolha a impressora de cada arquivo. Etiqueta: 4×6. Carta: papel Letter (8,5×11). Imprima em tamanho real (100%).';
-  }catch(error){$('label-status').textContent=error.message||'Não foi possível gerar os documentos.';}finally{button.disabled=false;$('label-client').disabled=false;}
+   const [label,letter,seal]=await Promise.all([makePolicyLabel(agent,name,logo),makeThankYouLetter(template,name,font,fontkit),makeBoxSeal(agent,name,address,{name:senderName,address:senderAddress})]);
+   const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),files=[['download-letter',letter,'carta-de-agradecimento-'+slug+'.pdf']];
+   if(combined)files.push(['download-thermal',await combineThermalDocuments(label,seal),'etiqueta-e-lacre-'+slug+'.pdf']);else files.push(['download-label',label,'etiqueta-'+slug+'.pdf'],['download-seal',seal,'lacre-'+slug+'.pdf']);
+   for(const id of ['download-label','download-seal','download-thermal'])$(id).hidden=combined?id!=='download-thermal':id==='download-thermal';
+   for(const [id,bytes,filename]of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));downloads.push(url);$(id).href=url;$(id).download=filename;}
+   $('print-files').hidden=false;$('label-status').textContent='Documentos prontos. Etiqueta: 4×6; lacre: 6×4 horizontal; carta: Letter. Imprima em tamanho real (100%), permitindo a rotação das páginas.';
+  }catch(error){$('label-status').textContent=error.message||'Não foi possível gerar os documentos.';}finally{button.disabled=false;for(const id of [...fields,'label-output-mode'])$(id).disabled=false;}
  });
  $('personal-label-open')?.addEventListener('click',clearDownloads);
  window.addEventListener('pagehide',clearDownloads);

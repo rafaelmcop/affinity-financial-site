@@ -44,8 +44,10 @@ export async function materialLibrary(request,env,auth){
   if(!['agent','both'].includes(account.accountType))return json({error:'Entre com uma conta de agente para gerar a própria etiqueta.'},403);
   await env.DB.prepare(policySchema).run();
   await env.DB.prepare('INSERT OR IGNORE INTO policyAgentPages(id,agentEmail) VALUES(?,?)').bind(crypto.randomUUID(),email.toLowerCase()).run();
-  const row=await env.DB.prepare("SELECT p.id,a.name,a.phone,a.whatsapp,a.contactEmail FROM policyAgentPages p JOIN adminAccounts a ON lower(a.email)=lower(p.agentEmail) WHERE lower(p.agentEmail)=?").bind(email.toLowerCase()).first();
-  const business=await agentBusiness(env,email);return json({name:row.name,phone:row.phone||row.whatsapp||'',email:row.contactEmail||'',affinityTeam:business.affinityTeam,company:business.company,website:business.website,url:(business.affinityTeam?'https://www.affinityfc.org':'https://portal.affinityfc.org')+'/minha-apolice?agente='+row.id});
+  const row=await env.DB.prepare("SELECT p.id,a.name,a.phone,a.address,a.whatsapp,a.contactEmail FROM policyAgentPages p JOIN adminAccounts a ON lower(a.email)=lower(p.agentEmail) WHERE lower(p.agentEmail)=?").bind(email.toLowerCase()).first();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS agentPrintIdentities(owner TEXT PRIMARY KEY,senderName TEXT NOT NULL,senderAddress TEXT NOT NULL)').run();
+  const identity=await env.DB.prepare('SELECT senderName,senderAddress FROM agentPrintIdentities WHERE owner=?').bind(email.toLowerCase()).first();
+  const business=await agentBusiness(env,email);return json({senderName:identity?.senderName||row.name,senderAddress:identity?.senderAddress||row.address||'',name:row.name,phone:row.phone||row.whatsapp||'',email:row.contactEmail||'',affinityTeam:business.affinityTeam,company:business.company,website:business.website,url:(business.affinityTeam?'https://www.affinityfc.org':'https://portal.affinityfc.org')+'/minha-apolice?agente='+row.id});
  }
  await ensureMaterials(env.DB);
  if(path==='/api/materials'&&request.method==='GET'){const rows=await env.DB.prepare("SELECT id,title,category,description,filename,mime,size,createdAt FROM portalMaterials WHERE id<>'73a536f7-4949-4893-9bee-e38e05768713' ORDER BY title COLLATE NOCASE").all();return json({items:rows.results||[],canManage:admin});}
