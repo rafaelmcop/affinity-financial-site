@@ -1,3 +1,5 @@
+import {contactBridge} from './affiliate-whatsapp.js';
+import {referralRoute} from './whatsapp-referrals.js';
 import {sendOnlyWhatsAppPage} from './whatsapp-send-only-page.js';
 import {whatsappPolicy,whatsappActionAllowed} from './whatsapp-modes.js';
 import {whatsappContacts} from './whatsapp-contact-names.js';
@@ -13,6 +15,7 @@ export async function whatsappRoute(request,env,auth){
     if(!account||!Number(account.isActive)||account.status!=='approved'||!['agent','both'].includes(account.accountType))return json({error:'Acesso restrito ao agente.'},403);
     const policy=await whatsappPolicy(env,email);if(page&&policy.mode==='send')return new Response(sendOnlyWhatsAppPage(),{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}});if(policy.mode==='disabled')return json({error:'WhatsApp não liberado.'},403);if(page)return env.ASSETS.fetch(new Request(new URL('/agent-whatsapp.html',url),request));
     const action=url.pathname.split('/').at(-1),method=request.method;if(!whatsappActionAllowed(policy.mode,action))return json({error:'O Admin liberou somente envios.',code:'WHATSAPP_SEND_ONLY'},403);
+    if(action==='referrals')return referralRoute(request,env,email,{bridge:contactBridge,encrypt:auth.encrypt,decrypt:auth.decrypt});
     if(action==='contacts'&&method==='GET'){
       return json(await whatsappContacts(env,email,auth.contactScopes));
     }

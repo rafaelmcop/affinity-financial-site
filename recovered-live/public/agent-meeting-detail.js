@@ -144,16 +144,18 @@ const confirmPortalMessage=message=>import('/portal-interactions.js?v=12').then(
       };
       const emailButton = document.getElementById("send-email"),bothButton=document.getElementById('send-both');
       let sendingChannels=false;
-      bothButton.disabled=!email||!whatsapp;
+      bothButton.disabled=false;bothButton.setAttribute('aria-disabled',String(!email||!whatsapp));
       bothButton.title=bothButton.disabled?'O cliente precisa ter e-mail e telefone para receber pelos dois canais.':'';if(!whatsapp){const missing=document.createElement('p');missing.setAttribute('role','status');missing.textContent='WhatsApp indisponível: este compromisso está sem telefone. O envio por e-mail está disponível.';bothButton.parentElement.after(missing);}
-      const setSending=value=>{sendingChannels=value;if(value)notify('Enviando… Aguarde a confirmação de cada canal.');bothButton.textContent=value?'Enviando…':'Enviar e-mail + WhatsApp';emailButton.disabled=value||!email;document.getElementById('send-whatsapp').disabled=value||!whatsapp;bothButton.disabled=value||!email||!whatsapp;};
+      const setSending=value=>{sendingChannels=value;if(value)notify('Enviando… Aguarde a confirmação de cada canal.');bothButton.textContent=value?'Enviando…':'Enviar e-mail + WhatsApp';emailButton.disabled=value;document.getElementById('send-whatsapp').disabled=value;bothButton.disabled=value;};
       if (emailButton) {
-        emailButton.disabled = !email;
+        emailButton.disabled = false;emailButton.setAttribute('aria-disabled',String(!email));
         emailButton.title = email ? `Enviar para ${email}` : "E-mail não informado";
         const sendEmailAction=async (combined=false) => {
           const message = area.value.trim();
           if (!message) return notify("Escreva a mensagem antes de enviar.");
           if(sendingChannels)return;
+          if(!email)return notify('Não é possível enviar por e-mail: o compromisso está sem endereço de e-mail. Preencha o cadastro do cliente.',true);
+          if(combined&&!whatsapp)return notify('Não é possível enviar pelos dois canais: o compromisso está sem telefone. Você pode enviar somente por e-mail.',true);
           const files=[...selectedFiles];
           if(combined&&(message.length>4000||files.some(file=>file.size>7*1024*1024)))return notify('Para enviar pelos dois canais, use até 4.000 caracteres e anexos de até 7 MB por arquivo.');
           await getCopies.ready;
@@ -180,7 +182,7 @@ const confirmPortalMessage=message=>import('/portal-interactions.js?v=12').then(
         bothButton.addEventListener('click',()=>sendEmailAction(true).catch(error=>notify('Não foi possível iniciar o envio: '+error.message,true)));
       }
       const whatsappButton = document.getElementById("send-whatsapp");
-      if (whatsappButton) whatsappButton.disabled = !whatsapp;
+      if (whatsappButton){whatsappButton.disabled=false;whatsappButton.setAttribute('aria-disabled',String(!whatsapp));}
       const selectTemplate=(id,label,message)=>{
         if(sendingChannels)return;
         selectedTemplate=label;getCopies.setTemplate(label);area.value=message;
@@ -203,8 +205,8 @@ const confirmPortalMessage=message=>import('/portal-interactions.js?v=12').then(
           notify(error.message || "Não foi possível criar o link de avaliação.");
         }
       });
-      const appButton=document.createElement('button');appButton.type='button';appButton.textContent='Abrir no meu WhatsApp';appButton.setAttribute('data-calendar-message-action','');appButton.setAttribute('data-message-channel','whatsapp');appButton.title='Para enviar os documentos anexados, use o envio pelo portal.';whatsappButton?.after(appButton);appButton.disabled=!whatsapp;appButton.onclick=()=>{const message=area.value.trim();if(!whatsapp||!message)return notify('Selecione um telefone válido e escreva a mensagem.');void api('agent.logMeetingMessage',{meetingId,channel:'whatsapp',template:'Aplicativo WhatsApp · envio externo não confirmado',message},'POST').catch(error=>{const warning=document.createElement('p');warning.setAttribute('role','status');warning.textContent='Aplicativo aberto, mas o histórico não foi atualizado: '+error.message;area.after(warning);});location.href='whatsapp://send?phone='+whatsapp+'&text='+encodeURIComponent(message);};
-      const sendWhatsappAction=async()=>{if(sendingChannels)return;const message=area.value.trim(),files=[...selectedFiles];if(!message)return notify('Escreva a mensagem antes de enviar.');await getCopies.ready;if(!await confirmPortalMessage('Enviar a mensagem'+(files.length?' e '+files.length+' anexo(s)':'')+' pelo WhatsApp para '+(meeting.inviteeName||phone)+'?'+copyNotice()))return;setSending(true);try{const result=await api('agent.sendMeetingWhatsapp',{jointSend:jointSend(),meetingId,message,template:selectedTemplate,attachments:await encodeFiles(files),confirmed:true,requestId:requestIdFor('whatsapp',message,files)},'POST');notify('Envio confirmado pelo seu WhatsApp conectado.'+copyResult(result));}catch(error){notify(error.message);}finally{setSending(false);renderFiles();}};whatsappButton?.addEventListener('click',()=>sendWhatsappAction().catch(error=>notify('Não foi possível iniciar o envio: '+error.message,true)));
+      const appButton=document.createElement('button');appButton.type='button';appButton.textContent='Abrir no meu WhatsApp';appButton.setAttribute('data-calendar-message-action','');appButton.setAttribute('data-message-channel','whatsapp');appButton.title='Para enviar os documentos anexados, use o envio pelo portal.';whatsappButton?.after(appButton);appButton.disabled=false;appButton.onclick=()=>{const message=area.value.trim();if(!whatsapp||!message)return notify('Selecione um telefone válido e escreva a mensagem.');void api('agent.logMeetingMessage',{meetingId,channel:'whatsapp',template:'Aplicativo WhatsApp · envio externo não confirmado',message},'POST').catch(error=>{const warning=document.createElement('p');warning.setAttribute('role','status');warning.textContent='Aplicativo aberto, mas o histórico não foi atualizado: '+error.message;area.after(warning);});location.href='whatsapp://send?phone='+whatsapp+'&text='+encodeURIComponent(message);};
+      const sendWhatsappAction=async()=>{if(sendingChannels)return;if(!whatsapp)return notify('Não é possível enviar pelo WhatsApp: este compromisso está sem telefone. Preencha o cadastro do cliente ou envie somente por e-mail.',true);const message=area.value.trim(),files=[...selectedFiles];if(!message)return notify('Escreva a mensagem antes de enviar.');await getCopies.ready;if(!await confirmPortalMessage('Enviar a mensagem'+(files.length?' e '+files.length+' anexo(s)':'')+' pelo WhatsApp para '+(meeting.inviteeName||phone)+'?'+copyNotice()))return;setSending(true);try{const result=await api('agent.sendMeetingWhatsapp',{jointSend:jointSend(),meetingId,message,template:selectedTemplate,attachments:await encodeFiles(files),confirmed:true,requestId:requestIdFor('whatsapp',message,files)},'POST');notify('Envio confirmado pelo seu WhatsApp conectado.'+copyResult(result));}catch(error){notify(error.message);}finally{setSending(false);renderFiles();}};whatsappButton?.addEventListener('click',()=>sendWhatsappAction().catch(error=>notify('Não foi possível iniciar o envio: '+error.message,true)));
 
     } catch (error) {
       content.innerHTML = esc(error.message);

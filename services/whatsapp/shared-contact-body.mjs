@@ -1,0 +1,1 @@
+export function sharedContactBody(message,fallback=''){return String((Array.isArray(message?.vCards)&&message.vCards.length?message.vCards.filter(card=>typeof card==='string').join('\n'):message?.body)||fallback).slice(0,60000);}

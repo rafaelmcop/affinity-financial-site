@@ -1,3 +1,4 @@
+import {referralRoute,runReferralQueues} from './whatsapp-referrals.js';
 import {runTeamReplyAlerts} from './agent-team-reply-preferences.js';
 import {syncAgentTeamReplies} from './agent-team-replies.js';
 import {agentTeamWhatsappAllowed,agentTeamWhatsappReady,sendAgentTeamWhatsapp} from './agent-team-whatsapp.js';
@@ -274,6 +275,7 @@ async function whatsappRoute(request, env, auth) {
     if(!await portalWhatsappAllowed(env,email))return page?Response.redirect(new URL('/agentes/materiais',url),302):json2({error:'WhatsApp do portal não liberado. Use o aplicativo do seu computador.',code:'PORTAL_WHATSAPP_DISABLED'},403);
     const policy=await whatsappPolicy(env,email);if (page) return new Response(policy.mode==='send'?sendOnlyWhatsAppPage():agentWhatsAppPage(), { headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-store" } });
     const action = url.pathname.split("/").at(-1), method = request.method;if(!whatsappActionAllowed(policy.mode,action))return json2({error:'O Admin liberou somente envios para esta conta.',code:'WHATSAPP_SEND_ONLY'},403);
+    if(action==='referrals')return referralRoute(request,env,email,{bridge:contactBridge,encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)});
     if (action === "contacts" && method === "GET") {
       return json2(await whatsappContacts(env,email,auth.contactScopes));
     }
@@ -47637,6 +47639,7 @@ var cloudflare_staging_default = {
     ctx.waitUntil(pendingCommunicationProgress(env).catch(()=>console.error('crm_communication_progress_pending')));
     ctx.waitUntil(runApplicationLifecycle(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:(owner,mail)=>sendAgentEmail(env,owner,{...mail,platformMail:true,transientAttachments:true}),definitelyNotSent:emailDefinitelyNotSent,alert:details=>sendEmailIfConfigured(env,{to:'info@affinityfc.org',subject:'Affinity Portal · Application processing needs attention',html:'<p>Application #'+Number(details.applicationId)+' · '+escapeAutomationHtml(details.code)+'</p>'})}).catch(()=>console.error('application_lifecycle_pending')));
     if(controller.cron==='* * * * *'){
+      ctx.waitUntil(runReferralQueues(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),bridge:contactBridge,send:(owner,input)=>meetingSendTransport(new URL('/send',env.WHATSAPP_BRIDGE_URL),{method:'POST',headers:{prefer:'respond-async'},body:JSON.stringify(input),fetcher:(url,init)=>contactBridge(env,owner,new URL(url).pathname.slice(1)+new URL(url).search,init.method||'GET',init.body?JSON.parse(init.body):{},{async:init.headers?.prefer==='respond-async'})})}).catch(()=>console.error('referral_queue_pending')));
       ctx.waitUntil(syncAgentTeamReplies(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_team_replies_pending')).then(()=>runTeamReplyAlerts(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),email:mail=>sendEmail(env,{from:'"Affinity Portal" <info@affinityfc.org>',...mail})})).catch(()=>console.error('agent_team_reply_alert_pending')));
       ctx.waitUntil(runEventReminders(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:mail=>sendEmail(env,{from:'\"Affinity Portal\" <info@affinityfc.org>',...mail})}).catch(()=>console.error('event_reminders_pending')));
       ctx.waitUntil(drainAgentDirectoryImports(env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_directory_import_pending')));
