@@ -7,7 +7,7 @@ const table=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='tab
 const connection=table?await env.DB.prepare('SELECT portalEmail,encryptedPassword FROM agentFiveRingsConnections WHERE lower(agentEmail)=?').bind(email).first():null;
 const eastern=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
 const days=Math.floor((Date.parse(eastern+'T00:00:00Z')-Date.parse('2026-10-14T00:00:00Z'))/86400000),cycle=days>=0?Date.parse('2026-10-14T00:00:00Z')+Math.floor(days/14)*14*86400000:0;
-return {fiveRingsSyncDue:!row?.exempt&&Number(row?.nextPromptAt||0)<=now&&cycle>0&&Number(row?.lastPortalSyncAt||0)<cycle,fiveRingsExempt:!!row?.exempt,fiveRingsConfigured:!!(connection?.portalEmail&&connection?.encryptedPassword),fiveRingsReminderDue:!row?.exempt&&!connection?.encryptedPassword&&Number(row?.nextPromptAt||0)<=now};
+return {fiveRingsSyncDue:!row?.exempt&&Number(row?.nextPromptAt||0)<=now&&cycle>0&&Number(row?.lastPortalSyncAt||0)<cycle,fiveRingsExempt:!!row?.exempt,fiveRingsConfigured:!!(connection?.portalEmail),fiveRingsReminderDue:!row?.exempt&&!connection?.portalEmail&&Number(row?.nextPromptAt||0)<=now};
 }
 export async function postponeFiveRings(env,email,now=Date.now()){await fiveRingsSchema(env);await env.DB.prepare('INSERT INTO agentFiveRingsRequirements(agentEmail,nextPromptAt) VALUES(?,?) ON CONFLICT(agentEmail) DO UPDATE SET nextPromptAt=excluded.nextPromptAt,updatedAt=CURRENT_TIMESTAMP').bind(email.toLowerCase(),now+15*86400000).run();return {ok:true};}
 export async function adminFiveRingsRequirements(env,input,admin){
@@ -17,3 +17,10 @@ return (await env.DB.prepare("SELECT a.name,a.email,COALESCE(r.exempt,0) AS exem
 }
 
 export async function markPortalFiveRingsSync(env,email,now=Date.now()){await fiveRingsSchema(env);await env.DB.prepare('INSERT INTO agentFiveRingsRequirements(agentEmail,lastPortalSyncAt) VALUES(?,?) ON CONFLICT(agentEmail) DO UPDATE SET lastPortalSyncAt=excluded.lastPortalSyncAt,updatedAt=CURRENT_TIMESTAMP').bind(email.toLowerCase(),now).run();}
+
+export async function prepareBrowserFiveRings(env,owner,confirmed){
+if(confirmed!==true)throw Error('Confirme a conta aberta no Five Rings antes de sincronizar.');
+owner=String(owner).trim().toLowerCase();
+await env.DB.prepare("INSERT INTO agentFiveRingsConnections (agentEmail,portalEmail,encryptedPassword,trustDevice,status) VALUES (?,?,'',1,'browser') ON CONFLICT(agentEmail) DO NOTHING").bind(owner,owner).run();
+return {success:true,browserOnly:true};
+}
