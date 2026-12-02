@@ -138,7 +138,7 @@ import {accessSchema,userAccess,hasFeature,pageFeature,procedureFeature,accessRo
 import {fiveRingsLoginBody} from './five-rings-login.js';
 import {agentAppearance} from './agent-appearance.js';
 import {isOverduePaymentNotice,paymentTasks,dismissEmailNotification} from './payment-attention.js';
-import {adminFiveRingsRequirements,fiveRingsRequirement,markPortalFiveRingsSync} from './five-rings-onboarding.js';
+import {adminFiveRingsRequirements,fiveRingsRequirement,markPortalFiveRingsSync,prepareBrowserFiveRings} from './five-rings-onboarding.js';
 import {syncPolicyLeadLinks,policyLinkReviews} from './policy-lead-links.js';
 import {listObligations,selectBeneficiary,confirmPayment,numberDefaults,applicationAgentDetails,applicationReferralDetails} from './marketing-obligations.js';
 import {portfolioRows} from './agent-portfolio.js';
@@ -45362,7 +45362,7 @@ Affinity Financial Consulting`,
   if (name === "agent.getFiveRingsConnection") {
     await ensureCarrierConnectionTables(env);
     const row = await env.DB.prepare(
-      "SELECT portalEmail,status,lastSyncAt,lastError,encryptedChallenge,trustDevice FROM agentFiveRingsConnections WHERE lower(agentEmail)=?"
+      "SELECT portalEmail,status,lastSyncAt,lastError,encryptedChallenge,trustDevice,length(encryptedPassword)>0 AS passwordConfigured FROM agentFiveRingsConnections WHERE lower(agentEmail)=?"
     ).bind(adminEmail.toLowerCase()).first();
     const summaryTable=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fiveRingsImportSummaries'").first();const lastImport=summaryTable?await env.DB.prepare('SELECT found,clients,policies,updated,creditsUpdated,warning,completedAt FROM fiveRingsImportSummaries WHERE owner=?').bind(adminEmail.toLowerCase()).first():null;
     return trpcResult(row ? {
@@ -45373,12 +45373,17 @@ Affinity Financial Consulting`,
       lastError: row.lastError,
       requiresCode: Boolean(row.encryptedChallenge),
       trustDevice: true,
-      passwordConfigured: true
+      browserConfigured: true,
+      passwordConfigured: Boolean(row.passwordConfigured)
     } : null);
   }
   if (name === "agent.saveFiveRingsConnection") {
     await ensureCarrierConnectionTables(env);
     const owner = adminEmail.toLowerCase();
+    if(input.browserOnly===true){
+      if(input.manualConfirmed!==true)return trpcError('Confirme a conta aberta no Five Rings antes de sincronizar.');
+      return trpcResult(await prepareBrowserFiveRings(env,owner,true));
+    }
     const current = await env.DB.prepare(
       "SELECT encryptedPassword FROM agentFiveRingsConnections WHERE lower(agentEmail)=?"
     ).bind(owner).first();
@@ -45457,6 +45462,7 @@ Affinity Financial Consulting`,
       "SELECT portalEmail,encryptedPassword,encryptedSession FROM agentFiveRingsConnections WHERE lower(agentEmail)=?"
     ).bind(owner).first();
     if (!row) return trpcError("Conecte sua conta Five Rings primeiro");
+    if(!input.browserSnapshot&&!row.encryptedPassword)return trpcResult({success:false,requiresBrowser:true,message:'Entre diretamente no Five Rings e sincronize pelo conector.'});
     let browserClaim=null,creditStatus={updated:true,warning:null};
     try {
       const captured=input.browserSnapshot?browserSnapshot(input.browserSnapshot,row.portalEmail):null;
@@ -47781,7 +47787,7 @@ __name(syncPendingFiveRingsCodes, "syncPendingFiveRingsCodes");
 __name2(syncPendingFiveRingsCodes, "syncPendingFiveRingsCodes");
 async function syncAllFiveRingsConnections(env) {
   const connections = await env.DB.prepare(
-    "SELECT lower(agentEmail) AS agentEmail FROM agentFiveRingsConnections WHERE lower(agentEmail) IN (SELECT lower(email) FROM adminAccounts WHERE isActive=1 AND status='approved') AND encryptedPassword IS NOT NULL AND encryptedChallenge IS NULL AND status<>'error'"
+    "SELECT lower(agentEmail) AS agentEmail FROM agentFiveRingsConnections WHERE lower(agentEmail) IN (SELECT lower(email) FROM adminAccounts WHERE isActive=1 AND status='approved') AND length(encryptedPassword)>0 AND encryptedChallenge IS NULL AND status<>'error'"
   ).all();
   for (const connection of connections.results || []) {
     const agentEmail = String(connection.agentEmail || "").trim().toLowerCase();
