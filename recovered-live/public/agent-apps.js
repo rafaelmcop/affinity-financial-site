@@ -6,7 +6,7 @@ if(location.hash==='#national-life'&&$('nlg-pilot'))$('nlg-pilot').open=true;
 
 if(released.has('five_rings')){
  const sync=document.createElement('script');
- sync.src='/agent-five-rings-sync.js?v=20261202-integrations';
+ sync.src='/agent-five-rings-sync.js?v=20261202-continuity';
  document.head.append(sync);
 }
 if(new URLSearchParams(location.search).get('background')!=='1'){
