@@ -1,3 +1,8 @@
+import {isApplicationPdfCopy,queueApplicationPdfArchive,flushApplicationPdfArchive} from './application-mail-archive.js';
+import {applicationCompletionMissing} from './application-completion.js';
+import {crmAccountScope} from './crm-portal-scope.js';
+import {clientReference,resolveClientReference} from './crm-client-reference.js';
+import {knownAddressSuggestions} from './address-suggestions.js';
 import {savePortalMessage} from './portal-message-send.js';
 import {persistentAiQuery} from './portal-ai-jobs.js';
 import {referralRoute,runReferralQueues} from './whatsapp-referrals.js';
@@ -39304,9 +39309,10 @@ async function syncIcloudInbox(env, agentEmail) {
       const htmlBody = sanitizeMailboxHtml(parsed.html, parsed.attachments);
       if(accessCodeProvider(parsed)){await relayAccessCode(env,owner,{...parsed,externalId});}
       if(isFiveRingsDiscussion(parsed))await relayDiscussion(env,owner,{...parsed,externalId});
+      const applicationPdfCopy=isApplicationPdfCopy(parsed);
       const bounce=deliveryNotice(parsed);
       if(bounce){await recordDeliveryNotice(env,owner,{...parsed,externalId},bounce);if(await purgeRecordedDeliveryReport(env,owner,externalId,uid,command=>client.command(`A${sequence++}`,command))){imported++;continue;}}
-      if (!bounce&&!isProfessionalMailboxMessage(parsed.subject || "", body, from, config.fromEmail || owner, Boolean(customer), contactedAddresses.has(cleanAddress(from)))) continue;
+      if (!bounce&&!applicationPdfCopy&&!isProfessionalMailboxMessage(parsed.subject || "", body, from, config.fromEmail || owner, Boolean(customer), contactedAddresses.has(cleanAddress(from)))) continue;
       const paymentKind = classifyPaymentNotice(String(parsed.subject || ""), body);
       await relayPaymentMail(env,owner,{...parsed,externalId});
       const topic = bounce?"delivery":classifyMailboxTopic(String(parsed.subject || ""), body);
@@ -39328,6 +39334,7 @@ async function syncIcloudInbox(env, agentEmail) {
         paymentKind === "attention" ? "Aguardando identifica\xE7\xE3o e a\xE7\xE3o autom\xE1tica" : null,
         topic
       ).run();
+      if(applicationPdfCopy)await queueApplicationPdfArchive(env,owner,externalId,uid);
       if (htmlBody) await env.DB.prepare("UPDATE agentMailboxEmails SET htmlBody=coalesce(htmlBody,?) WHERE lower(agentEmail)=? AND externalId=? AND direction='received'").bind(htmlBody, owner, externalId).run();
       if(accessCodeProvider(parsed)&&await notificationResolution(env,owner,'code','access-code|'+owner+'|'+externalId))await env.DB.prepare('UPDATE agentMailboxEmails SET readAt=COALESCE(readAt,CURRENT_TIMESTAMP) WHERE lower(agentEmail)=? AND externalId=?').bind(owner,externalId).run();
       if (!customer) {
@@ -39357,6 +39364,7 @@ async function syncIcloudInbox(env, agentEmail) {
       imported++;
     }
     let sentFolderSelected = false;
+    try{await flushApplicationPdfArchive(env,owner,cmd=>client.command(`A${sequence++}`,cmd));}catch(error){console.error('application_pdf_mail_archive_pending',owner);try{const alert={event:'email',state:'error',path:'/api/application-copy/archive',errorCode:'application_pdf_archive_pending'};await recordSyncLog(env.DB,owner,alert);await notifyImportantLog(env,owner,alert,sendEmail);}catch{}}
     for (const folderName of ["Sent Messages", "Sent", "INBOX.Sent", "[Gmail]/Sent Mail", "[Gmail]/Enviados"]) {
       try {
         await client.command(`A${sequence++}`, `SELECT ${quoteImap(folderName)}`);
@@ -43477,14 +43485,21 @@ Detalhes: ${details}` : ""}`;
   }
   if (name === "address.search") {
     const query = String(input.query || "").trim().slice(0, 180);
-    if (query.length < 6) return trpcResult([]);
+    if (query.length < 3) return trpcResult([]);
+    const addressOwner=await getAdminEmail(request,env),addressAccess=addressOwner?await getAdminAccess(addressOwner,env):null;
+    if(addressAccess?.account?.isActive&&addressAccess.account.status==='approved'){
+      const known=await knownAddressSuggestions(env,addressOwner,String(input.street||query).split(',')[0]);
+      if(known.length)return trpcResult(known);
+    }
+    if(/^\d+\s*$/.test(query))return trpcResult([]);
     const lookup = new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
     lookup.searchParams.set("address", query);
     lookup.searchParams.set("benchmark", "Public_AR_Current");
     lookup.searchParams.set("format", "json");
     try {
-      const response = await fetch(lookup, { headers: { accept: "application/json" } });
-      if (!response.ok) return trpcResult([]);
+      const response = await fetch(lookup, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+      if(response.status===400)return trpcResult([]);
+      if (!response.ok) return trpcError("Busca de endereço indisponível. Preencha manualmente ou tente novamente.","BAD_GATEWAY",502);
       const data = await response.json();
       const matches = Array.isArray(data?.result?.addressMatches) ? data.result.addressMatches : [];
       return trpcResult(matches.slice(0, 6).map((match) => ({
@@ -43530,7 +43545,8 @@ Detalhes: ${details}` : ""}`;
     return trpcError("Acesso administrativo necess\xE1rio", "UNAUTHORIZED", 401);
   const rawAdminAccess = await getAdminAccess(adminEmail, env);
   const adminAccess = delegation?delegatedAccess(rawAdminAccess):rawAdminAccess;
-  const accountType = String(adminAccess.account?.accountType || "admin");
+  const originalAccountType=String(adminAccess.account?.accountType || "admin");
+  const accountType=name.startsWith("crm.")?crmAccountScope(originalAccountType,request,delegation):originalAccountType;
   if(!globalTestimonialsAllowed(name,accountType))return trpcError("Acesso restrito ao administrador", "FORBIDDEN",403);
   const adminMailboxProcedures = /* @__PURE__ */ new Set([
     "agent.listEmailReviews","agent.getEmailReview","agent.sendEmailReview","agent.deleteEmailReview",
@@ -43880,13 +43896,11 @@ Detalhes: ${details}` : ""}`;
           AND lower(p.agentEmail)=lower(agentApplications.agentEmail)
         ))`).bind(owner).run();
         await env.DB.prepare(`UPDATE agentApplications AS a SET
-        status='completed',
         matchedPolicyId=(SELECT p.id FROM agentPolicies p LEFT JOIN crmClients c ON c.id=p.clientId
           WHERE lower(p.agentEmail)=lower(a.agentEmail)
           AND ((a.clientEmail IS NOT NULL AND trim(a.clientEmail)<>'' AND lower(trim(coalesce(c.email,p.clientEmail,'')))=lower(trim(a.clientEmail)))
             OR (a.clientPhone IS NOT NULL AND trim(a.clientPhone)<>'' AND substr(replace(replace(replace(replace(replace(coalesce(c.phone,c.whatsapp,p.clientPhone,''),'(',''),')',''),'-',''),' ',''),'+',''),-10)=substr(replace(replace(replace(replace(replace(a.clientPhone,'(',''),')',''),'-',''),' ',''),'+',''),-10))
             OR lower(trim(coalesce(c.name,p.clientName,'')))=lower(trim(a.clientName))) ORDER BY p.id DESC LIMIT 1),
-        completedAt=CURRENT_TIMESTAMP,
         updatedAt=CURRENT_TIMESTAMP
         WHERE lower(a.agentEmail)=? AND a.status IN ('draft','submitted')
         AND EXISTS (SELECT 1 FROM agentPolicies p LEFT JOIN crmClients c ON c.id=p.clientId
@@ -43904,6 +43918,12 @@ Detalhes: ${details}` : ""}`;
         (SELECT accessCode FROM reviewInvites r WHERE r.applicationId=a.id AND r.usedAt IS NULL ORDER BY r.id DESC LIMIT 1) AS reviewAccessCode
         FROM agentApplications a LEFT JOIN agentPolicies p ON p.id=a.matchedPolicyId
         WHERE lower(a.agentEmail)=? ORDER BY CASE a.status WHEN 'submitted' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END,a.updatedAt DESC`).bind(owner).all();
+      for(const row of rows.results){if(!['submitted','completed'].includes(row.status))continue;let extra={},sensitive={};try{extra=JSON.parse(row.applicationData||'{}');if(row.sensitiveData)sensitive=JSON.parse(await decryptSmtpPassword(row.sensitiveData,env.JWT_SECRET));}catch{extra={};sensitive={};}
+       const documents=(await env.DB.prepare("SELECT d.category,d.size,EXISTS(SELECT 1 FROM applicationDocumentChunks c WHERE c.storageKey=d.storageKey) AS stored FROM applicationDocuments d WHERE d.applicationId=? AND lower(d.agentEmail)=?").bind(row.id,owner).all()).results.map(d=>({...d,stored:!!d.stored}));
+       const missing=applicationCompletionMissing({...row,...extra,...sensitive},documents);row.pendingInformation=missing;
+       if(missing.length){await env.DB.prepare("UPDATE agentApplications SET status='draft',completedAt=NULL WHERE id=? AND lower(agentEmail)=?").bind(row.id,owner).run();row.status='draft';row.completedAt=null;}
+       else if(row.status==='submitted'&&row.matchedPolicyId){await env.DB.prepare("UPDATE agentApplications SET status='completed',completedAt=COALESCE(completedAt,CURRENT_TIMESTAMP) WHERE id=? AND lower(agentEmail)=?").bind(row.id,owner).run();row.status='completed';}
+      }
       const identity=await agentBusiness(env,owner);return trpcResult(rows.results.map((row) => {
         let extra = {};
         try {
@@ -43976,7 +43996,7 @@ Detalhes: ${details}` : ""}`;
       const values = [clientName, clientEmail || null, String(input.clientPhone || "").trim() || null, String(input.birthDate || "").trim() || null, String(input.address || "").trim() || null, String(input.city || "").trim() || null, String(input.state || "").trim() || null, String(input.zipCode || "").trim() || null, String(input.maritalStatus || "").trim() || null, String(input.occupation || "").trim() || null, Number(input.annualIncome || 0), String(input.beneficiaryName || "").trim() || null, String(input.beneficiaryRelationship || "").trim() || null, Number(input.beneficiaryPercentage || 100), String(input.productInterest || "").trim() || null, Number(input.coverageRequested || 0), Number(input.premiumBudget || 0), String(input.applicationReason || "").trim() || null, String(input.notes || "").trim() || null, JSON.stringify(extra), encryptedSensitive];
       if (id) {
         const guard=applicationVersionGuard(previous);
-        const result = await env.DB.prepare(`UPDATE agentApplications SET clientName=?,clientEmail=?,clientPhone=?,birthDate=?,address=?,city=?,state=?,zipCode=?,maritalStatus=?,occupation=?,annualIncome=?,beneficiaryName=?,beneficiaryRelationship=?,beneficiaryPercentage=?,productInterest=?,coverageRequested=?,premiumBudget=?,applicationReason=?,notes=?,applicationData=?,sensitiveData=COALESCE(?,sensitiveData),status=CASE WHEN status='submitted' THEN 'draft' ELSE status END,updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(agentEmail)=? AND ${guard.sql}`).bind(...values,id,owner,...guard.values).run();
+        const result = await env.DB.prepare(`UPDATE agentApplications SET clientName=?,clientEmail=?,clientPhone=?,birthDate=?,address=?,city=?,state=?,zipCode=?,maritalStatus=?,occupation=?,annualIncome=?,beneficiaryName=?,beneficiaryRelationship=?,beneficiaryPercentage=?,productInterest=?,coverageRequested=?,premiumBudget=?,applicationReason=?,notes=?,applicationData=?,sensitiveData=COALESCE(?,sensitiveData),status=CASE WHEN status IN ('submitted','completed') THEN 'draft' ELSE status END,updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(agentEmail)=? AND ${guard.sql}`).bind(...values,id,owner,...guard.values).run();
         if (!result.meta.changes) return trpcError("A ficha foi atualizada durante o salvamento. Suas alterações continuam nesta tela. Confira a versão mais recente em outra aba.","CONFLICT",409);
         const crm=await syncApplicationClient(env,owner,id,delegation?.actorEmail||owner);const persisted=await env.DB.prepare("SELECT * FROM agentApplications WHERE id=? AND lower(agentEmail)=?").bind(id,owner).first();return trpcResult({ success: true, id,crm,revision:await applicationRevision(persisted),applicationDate:extra.applicationDate });
       }
@@ -44000,21 +44020,8 @@ Detalhes: ${details}` : ""}`;
       }
       const all = { ...application, ...completed, ...protectedData };
       all.existingInsurance = String(all.existingInsurance || "N\xE3o").trim();
-      const required = { clientName: "nome completo", clientEmail: "e-mail", clientPhone: "telefone", birthDate: "data de nascimento", address: "endere\xE7o", city: "cidade", state: "estado", zipCode: "ZIP Code", birthCountry: "pa\xEDs de nascimento", gender: "sexo", maritalStatus: "estado civil", ssn: "SSN/ITIN", passportNumber: "passaporte", driverHasLicense: "informa\xE7\xE3o sobre Driver's License", height: "altura", weight: "peso", employer: "empresa", industry: "\xE1rea profissional", occupation: "ocupa\xE7\xE3o", employmentLength: "tempo de trabalho", personalWeeklyIncome: "renda pessoal semanal", personalWeeklyExpenses: "despesas pessoais semanais", weeklyIncome: "renda familiar semanal", weeklyFixedExpenses: "despesas familiares semanais", householdSize: "quantidade de pessoas na resid\xEAncia", bankName: "banco", routingNumber: "routing number", accountNumber: "account number", seenDoctor: "consulta m\xE9dica", tobacco: "hist\xF3rico de fumo", hasMedicalCondition: "informa\xE7\xE3o sobre doen\xE7a ou diagn\xF3stico", usesMedication: "informa\xE7\xE3o sobre medicamentos", fatherLiving: "situa\xE7\xE3o do pai", motherLiving: "situa\xE7\xE3o da m\xE3e", productInterest: "produto", coverageRequested: "cobertura", premiumBudget: "premium", existingInsurance: "seguro existente" };
-      const missing = Object.entries(required).filter(([key2]) => all[key2] === null || all[key2] === void 0 || String(all[key2]).trim() === "").map(([, label]) => label);
-      if (String(all.bornInUSA || "") === "Sim" && !String(all.birthState || "").trim()) missing.push("estado onde nasceu");
-      if (String(all.driverHasLicense || "").toLowerCase() === "sim" && (!String(all.driverLicenseNumber || "").trim() || !String(all.driverLicenseState || "").trim())) missing.push("n\xFAmero e estado da Driver's License");
-      if (String(all.hasMedicalCondition || "").toLowerCase() === "sim" && !String(all.medicalDetails || "").trim()) missing.push("qual doen\xE7a ou diagn\xF3stico");
-      if (String(all.usesMedication || "").toLowerCase() === "sim" && !String(all.medications || "").trim()) missing.push("quais medicamentos e dosagens");
-      if (String(all.seenDoctor || "").toLowerCase() === "sim" && (!String(all.lastDoctorVisit || "").trim() || !String(all.physicianName || "").trim())) missing.push("m\xEAs da consulta e m\xE9dico ou hospital");
-      for (const parent of ["father", "mother"]) {
-        const living = String(all[`${parent}Living`] || "").toLowerCase();
-        if (living === "sim" && !String(all[`${parent}Age`] ?? "").trim()) missing.push(`idade atual ${parent === "father" ? "do pai" : "da m\xE3e"}`);
-        if (living === "n\xE3o" && (!String(all[`${parent}DeathAge`] ?? "").trim() || !String(all[`${parent}DeathReason`] ?? "").trim())) missing.push(`idade e motivo do falecimento ${parent === "father" ? "do pai" : "da m\xE3e"}`);
-      }
-      if (!Array.isArray(all.beneficiaries) || !all.beneficiaries.length || all.beneficiaries.some((b) => !b.name || !b.relationship || !b.birthDate || String(b.percentage ?? "").trim() === "")) missing.push("benefici\xE1rio completo");
-      else if (Math.abs(all.beneficiaries.reduce((sum, b) => sum + Number(b.percentage || 0), 0) - 100) > 1e-3) missing.push("percentuais dos benefici\xE1rios devem somar exatamente 100%");
-      if (all.clientEmail && !validEmail(all.clientEmail)) missing.push("e-mail válido");
+      const storedDocuments=(await env.DB.prepare("SELECT d.category,d.size,EXISTS(SELECT 1 FROM applicationDocumentChunks c WHERE c.storageKey=d.storageKey) AS stored FROM applicationDocuments d WHERE d.applicationId=? AND lower(d.agentEmail)=?").bind(id,owner).all()).results.map(d=>({...d,stored:!!d.stored}));
+      const missing=applicationCompletionMissing(all,storedDocuments);
       if (missing.length) return trpcError(`Complete antes de concluir: ${[...new Set(missing)].join(", ")}`);
       if (String(application.status) === "completed") return trpcError("Esta aplica\xE7\xE3o j\xE1 foi conclu\xEDda");
       const result = await env.DB.prepare("UPDATE agentApplications SET status='submitted',submittedAt=COALESCE(submittedAt,CURRENT_TIMESTAMP),updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(agentEmail)=? AND status IN ('draft','submitted')").bind(id, owner).run();
@@ -46715,8 +46722,9 @@ Affinity Financial Consulting`,
     return trpcResult({ success: true });
   }
   if (name === "crm.getClient") {
-    const row=await crmClientDetail(env,adminEmail.toLowerCase(),input.clientId);
-    return row?trpcResult({...((await projectCrmProgress(env,[row]))[0]),crmColumns:await crmBoardColumnsForOwner(env,String(row.assignedAdminEmail).toLowerCase())}):trpcError("Cliente não encontrado nesta conta", "NOT_FOUND", 404);
+    const owner=adminEmail.toLowerCase(),clientId=input.clientRef?await resolveClientReference(env,owner,input.clientRef):input.clientId;
+    const row=await crmClientDetail(env,owner,clientId);
+    return row?trpcResult({...((await projectCrmProgress(env,[row]))[0]),clientRef:await clientReference(env,owner,row.id),crmColumns:await crmBoardColumnsForOwner(env,String(row.assignedAdminEmail).toLowerCase())}):trpcError("Cliente não encontrado nesta conta", "NOT_FOUND", 404);
   }
   if (name === "crm.list") {
     const crmOwner = adminEmail.toLowerCase();
@@ -48359,10 +48367,10 @@ let appsResponse=null;
 
  if(request.method==='POST'&&/agent\.send(?:Meeting(?:Email|Whatsapp)|MailboxEmail|ApplicationEmail)|agent\.restoreEmailAttachments/.test(url.pathname))ctx.waitUntil(Promise.all([readPendingEmailDocuments(env),readQueuedProposalDocuments(env)]).catch(()=>console.error('proposal_reading_pending')));
  const portalFirstPaint='<meta name="color-scheme" content="only light"><style>html[data-agent-theme=light],html[data-agent-theme=light] body{color-scheme:only light;background:#f3f6f8!important;color:#111827!important}</style>';
- if((url.pathname==='/admin'||url.pathname.startsWith('/admin/')||(url.pathname==='/candidaturas.html'&&url.searchParams.get('portal')==='admin'))&&url.pathname!=='/admin/login'&&response.headers.get('content-type')?.includes('text/html'))return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');}}).on('head',{element(el){el.prepend(portalFirstPaint,{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=3"><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/admin-unified-menu.js?v=22" defer></script><script src="/portal-ai.js?v=20261201-continuity" defer></script>',{html:true});}}).transform(response);
+ if((url.pathname==='/admin'||url.pathname.startsWith('/admin/')||(url.pathname==='/candidaturas.html'&&url.searchParams.get('portal')==='admin'))&&url.pathname!=='/admin/login'&&response.headers.get('content-type')?.includes('text/html'))return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');}}).on('head',{element(el){el.prepend(portalFirstPaint,{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=3"><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/admin-unified-menu.js?v=22" defer></script><script src="/portal-ai.js?v=20261201-documents" defer></script>',{html:true});}}).transform(response);
  if(url.pathname.startsWith('/afiliados/')&&!['/afiliados/login','/afiliados/registrar'].includes(url.pathname)&&response.headers.get('content-type')?.includes('text/html'))return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');}}).on('head',{element(el){el.prepend(portalFirstPaint,{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=3"><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/staff-setup-check.js?v=20261114-apps" defer></script><script src="/user-access-menu.js?v=8" defer></script>',{html:true});}}).transform(response);
  if((url.pathname.startsWith('/agentes/')||url.pathname.startsWith('/agent-')||(url.pathname==='/candidaturas.html'&&url.searchParams.get('portal')==='agent'))&&!['/agentes/login','/agentes/registrar'].includes(url.pathname)&&response.headers.get('content-type')?.includes('text/html')){
-  return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');el.setAttribute('data-portal-navigation','agent');}}).on('head',{element(el){el.prepend(portalFirstPaint+'<style>html[data-portal-navigation=agent] :is([data-agent-legacy-menu],aside.side:not(.agent-unified-side),body>nav,.app>.portal){display:none!important}</style>',{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=3"><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/portal-ai.js?v=20261201-continuity" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/agent-team-reply-notices.js?v=1" defer></script><script src="/portal-home-notices.js?v=3" defer></script><script src="/internal-messenger.js?v=20261201-continuity" defer></script><script src="/five-rings-background.js?v=11" defer></script><script src="/five-rings-settings-link.js?v=4" defer></script><link rel="stylesheet" href="/message-channel-icons.css?v=2"><script type="module" src="/portal-interactions.js?v=14"></script><script src="/user-access-menu.js?v=8" defer></script><script src="/agent-upline-required.js?v=2" defer></script><script src="/portal-whatsapp-controls.js?v=3" defer></script><script src="/portal-business.js?v=3" defer></script><script src="/email-setup-reminder.js?v=3" defer></script>',{html:true});el.append('<script src="/agent-unified-menu.js?v=20261130-single-navigation" defer></script>',{html:true});}}).on('script[src*="portal-notifications.js"]',{element(el){el.setAttribute('src','/portal-notifications.js?v=6');}}).on('aside.side',{element(el){el.setInnerContent('');}}).on('script[src*="agent-unified-menu.js"]',{element(el){el.setAttribute('src','/agent-unified-menu.js?v=20261130-single-navigation');}}).transform(response);
+  return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');el.setAttribute('data-portal-navigation','agent');}}).on('head',{element(el){el.prepend(portalFirstPaint+'<style>html[data-portal-navigation=agent] :is([data-agent-legacy-menu],aside.side:not(.agent-unified-side),body>nav,.app>.portal){display:none!important}</style>',{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=3"><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/portal-ai.js?v=20261201-documents" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/agent-team-reply-notices.js?v=1" defer></script><script src="/portal-home-notices.js?v=3" defer></script><script src="/internal-messenger.js?v=20261201-continuity" defer></script><script src="/five-rings-background.js?v=11" defer></script><script src="/five-rings-settings-link.js?v=4" defer></script><link rel="stylesheet" href="/message-channel-icons.css?v=2"><script type="module" src="/portal-interactions.js?v=14"></script><script src="/user-access-menu.js?v=8" defer></script><script src="/agent-upline-required.js?v=2" defer></script><script src="/portal-whatsapp-controls.js?v=3" defer></script><script src="/portal-business.js?v=3" defer></script><script src="/email-setup-reminder.js?v=3" defer></script>',{html:true});el.append('<script src="/agent-unified-menu.js?v=20261130-single-navigation" defer></script>',{html:true});}}).on('script[src*="portal-notifications.js"]',{element(el){el.setAttribute('src','/portal-notifications.js?v=6');}}).on('aside.side',{element(el){el.setInnerContent('');}}).on('script[src*="agent-unified-menu.js"]',{element(el){el.setAttribute('src','/agent-unified-menu.js?v=20261130-single-navigation');}}).transform(response);
  }
  return response;
 };
@@ -48393,7 +48401,7 @@ cloudflare_staging_default.fetch=async function(request,env,ctx){
  const navigationResponse=await portalNavigationRoute(request,env,{identity:async(req,environment)=>{const session=await getSession(req,environment,ADMIN_COOKIE);if(session?.type!=='admin')return null;const access=await getAdminAccess(session.email,environment),account=access.account;if(!account?.isActive||account.status!=='approved'||account.portalDeletedAt)return null;return{email:String(session.email).toLowerCase(),master:!session.auditAccess&&account.adminRole==='master'};}});if(navigationResponse)return navigationResponse;
  const mediaUploadResponse=await publicMediaRoute(request,env,{admin:async(req,environment)=>{const session=await getSession(req,environment,ADMIN_COOKIE);if(session?.type!=='admin'||session.auditAccess)return null;const access=await getAdminAccess(session.email,environment);return access.account?.isActive&&access.account.status==='approved'&&(access.isMaster||['admin','both'].includes(access.account.accountType))?{email:String(session.email).toLowerCase()}:null;}});if(mediaUploadResponse)return mediaUploadResponse;
  const eventsResponse=await eventRoute(request,env,{identity:async(req,environment)=>{const session=await getSession(req,environment,ADMIN_COOKIE);if(session?.type!=='admin'||session.auditAccess)return null;const access=await getAdminAccess(session.email,environment),account=access.account;if(!account?.isActive||account.status!=='approved'||!['agent','admin','both'].includes(account.accountType))return null;return{email:String(session.email).toLowerCase(),canPublish:['admin','both'].includes(account.accountType),canCalendar:['admin','both'].includes(account.accountType)||await hasFeature(environment,session.email,'calendar')};},encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)});if(eventsResponse)return eventsResponse;
- const recruitmentResponse=await recruitmentRoute(request,env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),canSend:async(owner,channel)=>channel==='email'?hasFeature(env,owner,'email'):await agentTeamWhatsappAllowed(env,owner),sendManual:async(channel,data)=>{if(channel==='email'){const result=await runProcedure('agent.sendMailboxEmail',{to:data.recipient,subject:data.subject,body:data.body},data.request,env);if(result.error)throw Error(result.error.json?.message||'E-mail sem confirmação.');}else await sendAgentTeamWhatsapp(env,data.owner,{phone:data.phone,body:data.body,requestId:data.requestId});},identity:async(req,environment)=>{const session=await getSession(req,environment,ADMIN_COOKIE);if(session?.type!=='admin'||session.auditAccess)return null;const access=await getAdminAccess(session.email,environment);const account=access.account;if(!account?.isActive||account.status!=='approved'||!['admin','both'].includes(account.accountType))return null;return {email:String(session.email).toLowerCase(),name:account.name};},encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)});
+ const recruitmentResponse=await recruitmentRoute(request,env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),canSend:async(owner,channel)=>channel==='email'?hasFeature(env,owner,'email'):await agentTeamWhatsappAllowed(env,owner),sendManual:async(channel,data)=>{if(channel==='email'){const result=await runProcedure('agent.sendMailboxEmail',{to:data.recipient,subject:data.subject,body:data.body},data.request,env);if(result.error)throw Error(result.error.json?.message||'E-mail sem confirmação.');}else await sendAgentTeamWhatsapp(env,data.owner,{phone:data.phone,body:data.body,requestId:data.requestId});},identity:async(req,environment)=>{const session=await getSession(req,environment,ADMIN_COOKIE);if(session?.type!=='admin'||session.auditAccess)return null;const access=await getAdminAccess(session.email,environment);const account=access.account;if(!account?.isActive||account.status!=='approved'||!['admin','both'].includes(account.accountType))return null;return {email:String(session.email).toLowerCase(),name:account.name,canManageMedia:access.isMaster===true};},encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)});
  if(recruitmentResponse)return recruitmentResponse;
  const legalResponse=await legalRoute(request,env,legalServices);
  if(legalResponse)return perimeterHeaders(legalResponse,url.pathname);

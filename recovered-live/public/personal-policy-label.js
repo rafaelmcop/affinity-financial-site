@@ -1,3 +1,4 @@
+import {installPrintClientSearch} from './print-client-search.js?v=1';
 import {requiredPostalAddress,makeBoxSeal,combineThermalDocuments} from './policy-box-seal.js?v=1';
 import {requiredClientName,makeThankYouLetter,loadLetterFontkit} from './policy-print-kit.js?v=1';
 import QRCode from './vendor/qrcode.mjs';
@@ -23,9 +24,13 @@ export async function makePolicyLabel(agent,clientName,logoBytes){
  text(agent.name,76,13,null,bold);text('Conte comigo!',61,10);if(agent.phone)text(agent.phone,44,10.5);if(agent.email)text(agent.email,29,9.3);text(agent.affinityTeam===false?agent.website||'': 'www.affinityfc.org',14,10);
  const annotation=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[18,97,120,199],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(agent.url)}}));page.node.set(PDFName.of('Annots'),doc.context.obj([annotation]));doc.setTitle('Sua apólice sempre com você');doc.setAuthor('Affinity Financial Consulting');return doc.save();
 }
-if(typeof document!=='undefined'){
- const $=id=>document.getElementById(id);let agent=null;
- $('personal-label-open')?.addEventListener('click',async()=>{$('personal-label-dialog').showModal();$('personal-agent').textContent='Carregando seus dados…';$('label-status').textContent='';$('personal-label-download').disabled=true;try{const r=await fetch('/api/materials/personalization',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível carregar seu perfil.');agent=data;$('seal-sender-name').value=agent.senderName||agent.name||'';$('seal-sender-address').value=agent.senderAddress||'';$('personal-agent').textContent=[agent.name,agent.phone,agent.email].filter(Boolean).join(' · ');if(!agent.phone&&!agent.email)throw Error('Adicione seu telefone ou e-mail profissional em Perfil antes de gerar a etiqueta.');$('personal-label-download').disabled=false;}catch(e){$('personal-agent').textContent=e.message;}});
+const printDialogs=new WeakMap();
+export function installPolicyPrintDialog(){
+ const dialog=document.getElementById('personal-label-dialog');if(!dialog)return null;if(printDialogs.has(dialog))return printDialogs.get(dialog);
+ const $=id=>document.getElementById(id);let agent=null,generation=0;
+ installPrintClientSearch($('label-client'),$('label-client-address'));
+ const openProfile=async()=>{clearDownloads();$('personal-label-dialog').showModal();$('personal-agent').textContent='Carregando seus dados…';$('label-status').textContent='';$('personal-label-download').disabled=true;try{const r=await fetch('/api/materials/personalization',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível carregar seu perfil.');agent=data;$('seal-sender-name').value=agent.senderName||agent.name||'';$('seal-sender-address').value=agent.senderAddress||'';$('personal-agent').textContent=[agent.name,agent.phone,agent.email].filter(Boolean).join(' · ');if(!agent.phone&&!agent.email)throw Error('Adicione seu telefone ou e-mail profissional em Perfil antes de gerar a etiqueta.');$('personal-label-download').disabled=false;return agent;}catch(e){$('personal-agent').textContent=e.message;return null;}};
+ $('personal-label-open')?.addEventListener('click',()=>void openProfile());
  $('personal-label-cancel')?.addEventListener('click',()=>$('personal-label-dialog').close());
  let downloads=[];
  const clearDownloads=()=>{for(const url of downloads)URL.revokeObjectURL(url);downloads=[];$('print-files').hidden=true;};
@@ -35,11 +40,12 @@ if(typeof document!=='undefined'){
   const button=$('personal-label-download');let values=[];
   for(const id of fields){try{values.push((id.includes('address')?requiredPostalAddress:requiredClientName)($(id).value));}catch(error){const details=$(id).closest('details');if(details)details.open=true;$(id).setCustomValidity(error.message);$(id).reportValidity();$('label-status').textContent=error.message;return;}}
   const [name,address,senderName,senderAddress]=values,combined=$('label-output-mode').value==='combined';
-  button.disabled=true;for(const id of [...fields,'label-output-mode'])$(id).disabled=true;clearDownloads();$('label-status').textContent='Preparando os documentos…';
+  const printGeneration=generation;button.disabled=true;for(const id of [...fields,'label-output-mode'])$(id).disabled=true;clearDownloads();$('label-status').textContent='Preparando os documentos…';
   try{
    const read=async path=>{const response=await fetch(path);if(!response.ok)throw Error('Não foi possível carregar o modelo de impressão. Tente novamente.');return response.arrayBuffer()};
    const [logo,template,font,fontkit]=await Promise.all([read('/policy-welcome-logo.png'),read('/print-templates/thank-you-letter-v1.pdf'),read('/print-templates/Caladea-Regular.ttf'),loadLetterFontkit()]);
    const [label,letter,seal]=await Promise.all([makePolicyLabel(agent,name,logo),makeThankYouLetter(template,name,font,fontkit),makeBoxSeal(agent,name,address,{name:senderName,address:senderAddress})]);
+   if(printGeneration!==generation)return;
    const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),files=[['download-letter',letter,'carta-de-agradecimento-'+slug+'.pdf']];
    if(combined)files.push(['download-thermal',await combineThermalDocuments(label,seal),'etiqueta-e-lacre-'+slug+'.pdf']);else files.push(['download-label',label,'etiqueta-'+slug+'.pdf'],['download-seal',seal,'lacre-'+slug+'.pdf']);
    for(const id of ['download-label','download-seal','download-thermal'])$(id).hidden=combined?id!=='download-thermal':id==='download-thermal';
@@ -48,5 +54,12 @@ if(typeof document!=='undefined'){
   }catch(error){$('label-status').textContent=error.message||'Não foi possível gerar os documentos.';}finally{button.disabled=false;for(const id of [...fields,'label-output-mode'])$(id).disabled=false;}
  });
  $('personal-label-open')?.addEventListener('click',clearDownloads);
+ const requested=new URLSearchParams(location.search);if(requested.has('clientId')||requested.has('applicationId')){
+  $('personal-label-open')?.click();const query=new URLSearchParams();for(const key of ['clientId','applicationId'])if(requested.has(key))query.set(key,requested.get(key));
+  fetch('/api/materials/client?'+query,{credentials:'same-origin',cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Cliente não encontrado.');$('label-client').value=data.name||'';$('label-client-address').value=data.address||'';$('label-status').textContent=data.address?'Confira o nome e endereço antes de gerar.':'Complete o endereço antes de gerar.';}).catch(error=>$('label-status').textContent=error.message);
+ }
  window.addEventListener('pagehide',clearDownloads);
+ window.addEventListener('affinity-assistant-context-changed',()=>{generation++;agent=null;clearDownloads();for(const id of fields)$(id).value='';dialog.close();});
+ const api={open:openProfile};printDialogs.set(dialog,api);return api;
 }
+if(typeof document!=='undefined')installPolicyPrintDialog();

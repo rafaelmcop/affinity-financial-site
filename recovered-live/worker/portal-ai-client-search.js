@@ -2,7 +2,9 @@
 const safe=(v,n=160)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').slice(0,n);
 const norm=v=>safe(v,400).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const nyDay=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d):'';};
-export const aiClientNameMatches=(name,query)=>{const words=norm(name).split(/[^a-z0-9]+/).filter(Boolean),tokens=norm(query).split(/[^a-z0-9]+/).filter(Boolean);return tokens.every(token=>words.some(word=>word.startsWith(token)));};
+const nameTokens=value=>norm(String(value||'').replace(/([a-zà-ÿ])([A-ZÀ-Ý])/g,'$1 $2')).split(/[^a-z0-9]+/).filter(Boolean);
+export const aiClientNameMatches=(name,query)=>{const words=nameTokens(name),tokens=nameTokens(query).filter(t=>!['da','de','do','das','dos','e'].includes(t));return tokens.length>0&&tokens.every(token=>words.some((word,index)=>word.startsWith(token)||token.length>=4&&word.replace(/^(?:das|dos|da|de|do)(?=.{4,}$)/,'').startsWith(token)||words.slice(index,index+2).join('').startsWith(token)||words.slice(index,index+3).join('').startsWith(token)));};
+const searchableName=column=>{let expression=column;for(const [chars,plain]of [['áàâãäÁÀÂÃÄ','a'],['éèêëÉÈÊË','e'],['íìîïÍÌÎÏ','i'],['óòôõöÓÒÔÕÖ','o'],['úùûüÚÙÛÜ','u'],['çÇ','c']])for(const char of chars)expression=`replace(${expression},'${char}','${plain}')`;return 'lower('+expression+')';};
 const validDay=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
 export async function findAiClients(env,identity,plan,{allowed,bankSummary}={}){
  const owner=String(identity.owner).toLowerCase(),admin=identity.admin===true,global=admin&&identity.allOwners===true;
@@ -11,11 +13,11 @@ export async function findAiClients(env,identity,plan,{allowed,bankSummary}={}){
  const filters=plan.filters&&typeof plan.filters==='object'?plan.filters:{},from=validDay(filters.from)?filters.from:'',to=validDay(filters.to)?filters.to:from;
  if(from&&!calendar)throw Object.assign(Error('O acesso ao histórico da agenda não está liberado.'),{status:403});
  const sql=async(statement,params=[])=>(await env.DB.prepare(statement).bind(...params).all()).results||[];
- const clients=await sql('SELECT id,name,email,phone,address,birthDate FROM crmClients WHERE '+(global?'1=1':'lower(assignedAdminEmail)=?')+' ORDER BY id DESC LIMIT 1001',global?[]:[owner]);
+ const firstNameToken=nameTokens(filters.name||plan.search).find(t=>!['da','de','do','das','dos','e'].includes(t))||'',nameClause=column=>firstNameToken?' AND instr(replace('+searchableName(column)+",' ','')"+',?)>0':'',nameParams=firstNameToken?[firstNameToken]:[];
+ const clients=await sql('SELECT id,name,email,phone,address,birthDate,assignedAdminEmail FROM crmClients WHERE '+(global?'1=1':'lower(assignedAdminEmail)=?')+nameClause('name')+' ORDER BY id DESC LIMIT 1001',[...(global?[]:[owner]),...nameParams]);
  // Owner is always returned separately, never inferred from phone/email shared by a family.
- const ownership=global?await sql('SELECT id,assignedAdminEmail FROM crmClients ORDER BY id DESC LIMIT 1001'):[];
- const owners=new Map(ownership.map(c=>[Number(c.id),String(c.assignedAdminEmail||'').toLowerCase()]));
- const appRows=apps?await sql("SELECT id,agentEmail,clientName,clientEmail,clientPhone,address,birthDate,city,state,maritalStatus,beneficiaryName,beneficiaryRelationship,premiumBudget,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.spouseName') END spouseName,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.paymentDay') END paymentDay,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.draftDay') END draftDay FROM agentApplications WHERE "+(global?'1=1':'lower(agentEmail)=?')+' ORDER BY id DESC LIMIT 1001',global?[]:[owner]):[];
+ const owners=new Map(clients.map(c=>[Number(c.id),String(c.assignedAdminEmail||'').toLowerCase()]));
+ const appRows=apps?await sql("SELECT id,agentEmail,clientName,clientEmail,clientPhone,address,birthDate,city,state,maritalStatus,beneficiaryName,beneficiaryRelationship,premiumBudget,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.spouseName') END spouseName,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.paymentDay') END paymentDay,CASE WHEN json_valid(applicationData) THEN json_extract(applicationData,'$.draftDay') END draftDay FROM agentApplications WHERE "+(global?'1=1':'lower(agentEmail)=?')+nameClause('clientName')+' ORDER BY id DESC LIMIT 1001',[...(global?[]:[owner]),...nameParams]):[];
  const meetings=calendar&&from?await sql('SELECT id,agentEmail,clientId,inviteeName,startTime,status FROM calendlyMeetings WHERE '+(global?'1=1':'lower(agentEmail)=?')+" AND date(startTime)>=date(?,'-1 day') AND date(startTime)<=date(?,'+1 day') ORDER BY startTime LIMIT 1001",[...(global?[]:[owner]),from,to]):[];
  const policies=plan.financial?await sql('SELECT agentEmail,clientId,clientName,policyNumber,status,premiumAmount,premiumFrequency FROM agentPolicies WHERE '+(global?'1=1':'lower(agentEmail)=?')+' ORDER BY id DESC LIMIT 1001',global?[]:[owner]):[];
  const candidates=[];
