@@ -86,6 +86,7 @@
     try {
       const data = await api('agent.mailbox', {folder: state.folder, folderId: state.folderId, search: $('search').value});
       state.items = data.items || []; renderList();
+      if (!state.selected && state.items.length && !new URLSearchParams(location.search).has('messageId') && !new URLSearchParams(location.search).has('clientEmailId')) await openMessage(state.items[0].id);
       const unread=Number(data.unread||0);if(state.lastUnread!==null&&unread>state.lastUnread)playNewEmailSound();state.lastUnread=unread;
       for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(data.unread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
       for (const key of ['returned_payment','exams','extra_information','documents','underwriting']) { const badge=$(`count-${key}`); if (!badge) continue; const value=data.topicCounts?.[key]?.total || 0; badge.textContent=value; badge.hidden=!value; }

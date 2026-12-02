@@ -40,6 +40,21 @@ export async function materialLibrary(request,env,auth){
  const admin=['admin','both'].includes(account.accountType);
  if(path==='/admin/materiais'&&!admin)return json({error:'Somente Admin.'},403);
  if(['/agentes/materiais','/admin/materiais','/material-library.html'].includes(path))return env.ASSETS.fetch(new Request(new URL('/material-library.html',url),request));
+ if(path==='/api/materials/client'&&request.method==='GET'){
+  const clientId=Number(url.searchParams.get('clientId')),applicationId=Number(url.searchParams.get('applicationId')),owner=email.toLowerCase();let row;
+  if(Number.isSafeInteger(clientId)&&clientId>0)row=await env.DB.prepare('SELECT name,address FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(clientId,owner).first();
+  else if(Number.isSafeInteger(applicationId)&&applicationId>0)row=await env.DB.prepare("SELECT clientName AS name,trim(coalesce(address,'')||CASE WHEN trim(coalesce(city,''))<>'' THEN ', '||city ELSE '' END||CASE WHEN trim(coalesce(state,''))<>'' THEN ', '||state ELSE '' END||CASE WHEN trim(coalesce(zipCode,''))<>'' THEN ' '||zipCode ELSE '' END) AS address FROM agentApplications WHERE id=? AND lower(agentEmail)=?").bind(applicationId,owner).first();
+  return row?json({name:row.name,address:row.address||''}):json({error:'Cliente não encontrado na sua carteira.'},404);
+ }
+ if(path==='/api/materials/clients'&&request.method==='GET'){
+  const q=String(url.searchParams.get('q')||'').trim().slice(0,100);
+  if(q.length<2)return json({items:[]});
+  const pattern='%'+q.replace(/[\\%_]/g,c=>'\\'+c)+'%',owner=email.toLowerCase();
+  const clients=await env.DB.prepare("SELECT id,name,email,address FROM crmClients WHERE lower(assignedAdminEmail)=? AND name LIKE ? ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT 8").bind(owner,pattern).all();
+  const applications=await env.DB.prepare("SELECT id,clientName AS name,clientEmail AS email,trim(coalesce(address,'')||CASE WHEN trim(coalesce(city,''))<>'' THEN ', '||city ELSE '' END||CASE WHEN trim(coalesce(state,''))<>'' THEN ', '||state ELSE '' END||CASE WHEN trim(coalesce(zipCode,''))<>'' THEN ' '||zipCode ELSE '' END) AS address FROM agentApplications WHERE lower(agentEmail)=? AND clientName LIKE ? ESCAPE '\\' ORDER BY updatedAt DESC,id DESC LIMIT 8").bind(owner,pattern).all();
+  const items=[],seen=new Map();for(const row of [...clients.results,...applications.results]){const key=String(row.name||'').trim().toLowerCase()+'|'+String(row.email||'').trim().toLowerCase(),existing=seen.get(key);if(existing){if(!existing.address)existing.address=row.address||'';continue;}const item={name:String(row.name||''),email:String(row.email||''),address:String(row.address||'')};seen.set(key,item);items.push(item);}
+  return json({items:items.slice(0,8)});
+ }
  if(path==='/api/materials/personalization'&&request.method==='GET'){
   if(!['agent','both'].includes(account.accountType))return json({error:'Entre com uma conta de agente para gerar a própria etiqueta.'},403);
   await env.DB.prepare(policySchema).run();

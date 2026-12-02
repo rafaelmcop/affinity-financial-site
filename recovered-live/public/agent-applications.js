@@ -742,6 +742,9 @@ function describeApplicationParent(row,parent,feminine=false){
         "percentuais dos beneficiários devem somar exatamente 100%",
         "beneficiaries"
       );
+    const hasDocument=pattern=>attachments.some(file=>pattern.test(String(file.category||''))&&(file.data||file.storageKey));
+    if(!hasDocument(/passaporte|passport/i))add('foto do passaporte','documents');
+    if(String(data.driverHasLicense||'').toLowerCase()==='sim'&&!hasDocument(/driver|carteira.*motor|habilita/i))add("foto da Driver's License",'documents');
     if (checkOnly) return missing.length === 0 && $("form").checkValidity();
     for (const item of missing) {
       for (const id of item.ids) {
