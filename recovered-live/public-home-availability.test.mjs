@@ -35,7 +35,7 @@ test('scheduled maintenance has its email failure classifier available before ba
  const jobs=[],noop=async()=>{},classifiers=[];
  const context=vm.createContext({
   console,emailDefinitelyNotSent,syncAgentTeamReplies:noop,runTeamReplyAlerts:noop,
-  runReferralQueues:noop,pendingCommunicationProgress:noop,contactBridge:noop,storeCentralContacts:noop,protectInternalContacts:noop,
+  flushImportantAlerts:noop,sendEmail:noop,runReferralQueues:noop,pendingCommunicationProgress:noop,contactBridge:noop,storeCentralContacts:noop,protectInternalContacts:noop,
   runApplicationLifecycle:async(_,services)=>{classifiers.push(services.definitelyNotSent);},
   flushWhatsappPolicies:noop,importConnectedWhatsapp:noop,runMeetingReminders:noop,meetingReminderServices:()=>({}),runEventReminders:noop,drainAgentDirectoryImports:noop,runAgentRelationshipAutomations:noop
  });
