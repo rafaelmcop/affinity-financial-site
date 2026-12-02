@@ -6,9 +6,10 @@ if(location.hash==='#national-life'&&$('nlg-pilot'))$('nlg-pilot').open=true;
 
 if(released.has('five_rings')){
  const sync=document.createElement('script');
- sync.src='/agent-five-rings-sync.js?v=20261202-session';
+ sync.src='/agent-five-rings-sync.js?v=20261202-integrations';
  document.head.append(sync);
 }
+if(new URLSearchParams(location.search).get('background')!=='1'){
 const pilotStart=$('nlg-pilot-start');
 pilotStart?.addEventListener('click',()=>{
  if(pilotStart.dataset.connectorReady==='true')return;
@@ -112,3 +113,5 @@ window.addEventListener("affinity-calendar-connected",()=>void loadCalendar());
 
 // The team channel is managed here alongside the existing work integrations.
 if($('team-whatsapp')){const teamApi=async(body)=>{const r=await fetch('/api/recruitment/agent-whatsapp',{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body?{'content-type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível acessar a conexão de agentes.');return data;};void teamApi().then(async data=>{if(!data.allowed)return;$('team-whatsapp').hidden=false;updateWhatsappGroup();const module=await import('/team-whatsapp-integration.js?v=2');module.mountTeamWhatsAppIntegration($('team-whatsapp'),teamApi,data);}).catch(()=>{});}
+
+}

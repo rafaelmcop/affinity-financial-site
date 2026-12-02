@@ -1,3 +1,4 @@
+import {runtimeFailureCode} from './runtime-failure-code.js';
 import {isApplicationPdfCopy,queueApplicationPdfArchive,flushApplicationPdfArchive} from './application-mail-archive.js';
 import {applicationCompletionMissing} from './application-completion.js';
 import {crmAccountScope} from './crm-portal-scope.js';
@@ -47634,6 +47635,7 @@ var cloudflare_staging_default = {
         JSON.stringify({
           event: "staging_api_error",
           category: /^D1_|SQLITE_/i.test(String(error?.message||''))?'database':'runtime',
+          failureCode:runtimeFailureCode(error),
           errorName: error instanceof SyntaxError?'SyntaxError':error instanceof TypeError?'TypeError':'Error'
         })
       );
@@ -48294,7 +48296,7 @@ let appsResponse=null;
  if(Object.hasOwn(destinations,url.pathname)){const section=destinations[url.pathname],target=new URL(section==='profile'?'/agentes/empresa':'/agentes/apps',url);target.search=url.search;if(section==='profile')target.hash='public-profile-settings';else target.hash=section||url.hash;return Response.redirect(target,302);}
  if(url.pathname==='/agentes/apps'){const email=await getAdminEmail(request,env),access=email?await getAdminAccess(email,env):null;if(!access?.account?.isActive||access.account.status!=='approved')return Response.redirect(new URL('/agentes/login',url),302);appsResponse=await env.ASSETS.fetch(new Request(new URL('/agent-apps.html',url),request));const nlgAllowed=await nlgBrowserAllowed(env,access.account);appsResponse=new HTMLRewriter().on('#nlg-pilot',{element(el){if(nlgAllowed)el.removeAttribute('hidden');else el.remove();}}).on('#nlg-pilot-download',{element(el){if(!isNlgPilotAccount(access.account))el.remove();}}).transform(appsResponse);}
  }
- if(request.method==='GET'&&url.hostname==='portal.affinityfc.org'&&url.pathname==='/agent-five-rings-sync.html'&&url.searchParams.get('background')!=='1')return Response.redirect('https://www.affinityfc.org/agent-five-rings-sync.html?manual=1',302);
+ if(request.method==='GET'&&url.pathname==='/agent-five-rings-sync.html'){const target=new URL('/agentes/apps',url);target.search=url.search;target.hash='five-rings';return Response.redirect(target,302);}
  const photoResponse=await profilePhotoRoute(request,env,{email:getAdminEmail,access:getAdminAccess,personalPage:async owner=>{await ensureCalendlyTables(env);return ensureAgentPersonalPage(env,owner,{publish:await hasFeature(env,owner,'public_profile')});},send:options=>sendEmail(env,options)});if(photoResponse)return secureResponse(photoResponse,{privateData:true});
  const testimonialThumbnail=await testimonialThumbnailRoute(request,env);if(testimonialThumbnail)return testimonialThumbnail;
  const testimonialPage=await testimonialPagesRoute(request,env);if(testimonialPage)return testimonialPage;
@@ -48499,7 +48501,7 @@ cloudflare_staging_default.fetch=async function(request,env,ctx){
   const ray=request.headers.get('cf-ray')||'';
   const errorName=error instanceof Error?error.name:'UnknownError';
   const category=error instanceof Error&&error.message.startsWith('D1_')?'d1':'runtime';
-  console.error('portal_request_failed',{ray:/^[0-9a-f]{16}(?:-[A-Z]{3})?$/.test(ray)?ray:null,host:url.hostname,method:request.method,category,errorName:['Error','TypeError','ReferenceError','RangeError','SyntaxError'].includes(errorName)?errorName:'OtherError'});
+  console.error('portal_request_failed',{ray:/^[0-9a-f]{16}(?:-[A-Z]{3})?$/.test(ray)?ray:null,host:url.hostname,method:request.method,category,failureCode:runtimeFailureCode(error),errorName:['Error','TypeError','ReferenceError','RangeError','SyntaxError'].includes(errorName)?errorName:'OtherError'});
   const message='Portal temporariamente indisponível. Tente novamente em instantes.';
   const response=request.method==='HEAD'
    ?new Response(null,{status:503})
