@@ -39268,7 +39268,7 @@ async function syncIcloudInbox(env, agentEmail) {
     const allInboxLine = allInboxSearch.text.match(/(?:^|\r\n)\* SEARCH([^\r\n]*)/i)?.[1] || "";
     for (const uid of allInboxLine.trim().split(/\s+/).filter(Boolean)) uidSet.add(uid);
     const knownInbox = await env.DB.prepare(
-      "SELECT imapUid FROM agentMailboxEmails WHERE lower(agentEmail)=? AND direction='received' AND imapUid IS NOT NULL"
+      "SELECT imapUid FROM agentMailboxEmails WHERE lower(agentEmail)=? AND direction='received' AND imapUid IS NOT NULL AND folderId IS NULL"
     ).bind(owner).all();
     const knownInboxUids = new Set(knownInbox.results.map((row) => String(row.imapUid)));
     const deliverySearch=await client.command(`A${sequence++}`,`UID SEARCH SINCE ${imapDate(since)} OR FROM "mailer-daemon" OR FROM "postmaster" OR SUBJECT "Undeliverable" OR SUBJECT "Delivery" SUBJECT "Returned mail"`);
