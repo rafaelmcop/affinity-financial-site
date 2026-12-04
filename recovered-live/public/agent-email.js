@@ -68,7 +68,7 @@
     if (!state.selected) return;
     const item = state.selected;
     let attachmentLinks=()=>'';
-    try{({attachmentLinks}=await import('/email-attachment-links.js?v=3'));}catch{notify('Não foi possível carregar os controles dos anexos. O conteúdo do e-mail permanece disponível.','error');}
+    try{({attachmentLinks}=await import('/email-attachment-links.js?v=4'));}catch{notify('Não foi possível carregar os controles dos anexos. O conteúdo do e-mail permanece disponível.','error');}
     if(version!==selectionVersion)return false;
     const visualBody=item.htmlBody?'<iframe class="email-frame" id="email-frame" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>':`<div class="body">${escape(item.body)}</div>`;
     const deleted=Boolean(item.deletedAt),legacy=!!item.legacyClientEmail;
