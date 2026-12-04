@@ -68,3 +68,16 @@ test('row trash buttons delete without opening another message and use US dates 
 test('failed row deletion preserves both the message and the row action',async()=>{
  const f=await fixture({fail:true});try{await f.page.click('[data-delete-id="2"]');await f.page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Falha simulada'));assert.equal(await f.page.$eval('[data-delete-id="2"]',n=>n.disabled),false);assert.equal(await f.page.$eval('.mail-reader-header h2',n=>n.textContent),'Mensagem 1');assert.equal(await f.page.$$('.email-row').then(x=>x.length),3);}finally{await f.browser.close();}
 });
+
+
+test('refresh after a phone deletion removes the stale reader and selects the next email',async()=>{
+ const f=await fixture();try{
+  // Simulate a provider-side deletion using only the synthetic fixture API.
+  await f.page.evaluate(()=>fetch('/api/trpc/agent.deleteMailboxEmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{id:1}})}));
+  await f.page.click('#sync');await f.page.waitForFunction(()=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem 2');
+  assert.equal(await f.page.$$('.email-row[data-id="1"]').then(x=>x.length),0);
+  for(const id of [2,3])await f.page.evaluate(id=>fetch('/api/trpc/agent.deleteMailboxEmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{id}})}),id);
+  await f.page.click('#sync');await f.page.waitForFunction(()=>document.querySelector('#detail').textContent.includes('Nenhuma mensagem restante'));
+  assert.equal(await f.page.$$('.mail-reader-header').then(x=>x.length),0);assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
