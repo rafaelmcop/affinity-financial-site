@@ -66,9 +66,9 @@
     if (!summary && !linked) return false;state.openingId=id;
     try { const selected=linked||await api('agent.mailboxMessage',{id});if(version!==selectionVersion)return false;state.selected=selected; } catch(error){if(version===selectionVersion)notify(error.message,'error');return false;}
     if (!state.selected) return;
-    if (state.selected.direction === 'received' && !state.selected.readAt) { await api(state.selected.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead', {id:state.selected.id}, true); if(version!==selectionVersion)return false;state.selected.readAt=new Date().toISOString();if(summary)summary.readAt=state.selected.readAt;const unread=Math.max(0,Number(state.lastUnread||0)-1);state.lastUnread=unread;for(const key of ['unread','side-unread','unified-email-badge']){const badge=$(key);if(badge){badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;}} }
     const item = state.selected;
-    const {attachmentLinks}=await import('/email-attachment-links.js?v=3');
+    let attachmentLinks=()=>'';
+    try{({attachmentLinks}=await import('/email-attachment-links.js?v=3'));}catch{notify('Não foi possível carregar os controles dos anexos. O conteúdo do e-mail permanece disponível.','error');}
     if(version!==selectionVersion)return false;
     const visualBody=item.htmlBody?'<iframe class="email-frame" id="email-frame" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>':`<div class="body">${escape(item.body)}</div>`;
     const deleted=Boolean(item.deletedAt),legacy=!!item.legacyClientEmail;
@@ -92,7 +92,9 @@
     }
     const messageIndex=state.items.findIndex(row=>row.id===item.id);$('mail-previous').disabled=messageIndex<=0;$('mail-next').disabled=messageIndex<0||messageIndex>=state.items.length-1;$('mail-previous').onclick=()=>openMessage(state.items[messageIndex-1].id);$('mail-next').onclick=()=>openMessage(state.items[messageIndex+1].id);
     const back = $('back'); if (back) back.onclick = () => { $('detail').classList.remove('mobile-open'); $('list').classList.remove('mobile-hidden'); };
-    $('detail').classList.add('mobile-open'); $('list').classList.add('mobile-hidden'); renderList();return true;
+    $('detail').classList.add('mobile-open'); $('list').classList.add('mobile-hidden'); renderList();
+    if(item.direction==='received'&&!item.readAt)void api(item.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead',{id:item.id},true).then(()=>{item.readAt=new Date().toISOString();if(summary)summary.readAt=item.readAt;state.lastUnread=Math.max(0,Number(state.lastUnread||0)-1);for(const key of ['unread','side-unread','unified-email-badge']){const badge=$(key);if(badge){badge.textContent=state.lastUnread>99?'99+':String(state.lastUnread);badge.hidden=!state.lastUnread;}}renderList();}).catch(()=>notify('E-mail aberto. Não foi possível marcar como lido; tente novamente depois.','error'));
+    return true;
   }
   async function removeVisibleMessage(item){
     const index=state.items.findIndex(row=>row.id===item.id),current=(state.openingId||state.selected?.id)===item.id;
