@@ -40,3 +40,15 @@ test('late formatting preserves the same reply and delete controls',async()=>{
   await f.page.locator('#delete-message').click();await f.page.waitForFunction(()=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem 2');assert.deepEqual(f.errors,[]);
  }finally{await f.browser.close();}
 });
+
+test('retiring the legacy edge stylesheet restores the actual blank-reader failure',async()=>{
+ const f=await fixture({fullShell:true,html:true});try{
+  // Exact legacy edge selector observed in the authenticated Safari inspector.
+  const legacy=await f.page.addStyleTag({content:'#detail>div:not(.meta):not(.email-frame):not(.muted),#detail>form{display:none!important}'});
+  assert.equal(await f.page.$eval('.mail-reader-scroll',n=>getComputedStyle(n).display),'none');
+  assert.equal(await f.page.$eval('.mail-reader-actions',n=>getComputedStyle(n).display),'none');
+  await legacy.evaluate(n=>n.remove());
+  for(const id of [1,2,3]){await f.page.click('.email-row[data-id="'+id+'"]');await f.page.waitForFunction(id=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem '+id,{},id);assert(await f.page.$eval('.mail-reader-header',n=>n.getBoundingClientRect().height>0));assert(await f.page.$eval('#reply',n=>n.getBoundingClientRect().height>0));assert(await f.page.$eval('.mail-reader-scroll',n=>n.clientHeight>0));}
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
