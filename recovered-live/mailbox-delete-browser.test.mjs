@@ -76,6 +76,7 @@ test('refresh after a phone deletion removes the stale reader and selects the ne
   await f.page.evaluate(()=>fetch('/api/trpc/agent.deleteMailboxEmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{id:1}})}));
   await f.page.click('#sync');await f.page.waitForFunction(()=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem 2');
   assert.equal(await f.page.$$('.email-row[data-id="1"]').then(x=>x.length),0);
+  await f.page.waitForFunction(()=>!document.querySelector('#sync').disabled);
   for(const id of [2,3])await f.page.evaluate(id=>fetch('/api/trpc/agent.deleteMailboxEmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({json:{id}})}),id);
   await f.page.click('#sync');await f.page.waitForFunction(()=>document.querySelector('#detail').textContent.includes('Nenhuma mensagem restante'));
   assert.equal(await f.page.$$('.mail-reader-header').then(x=>x.length),0);assert.deepEqual(f.errors,[]);

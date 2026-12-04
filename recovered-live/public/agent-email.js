@@ -138,7 +138,7 @@
       if(version!==loadVersion)return;
       for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(state.lastUnread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
       for (const key of ['returned_payment','exams','extra_information','documents','underwriting']) { const badge=$(`count-${key}`); if (!badge) continue; const value=data.topicCounts?.[key]?.total || 0; badge.textContent=value; badge.hidden=!value; }
-      state.topicCounts=data.topicCounts||{};renderFolderPicker();$('last-update').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});$('last-update').title='Última atualização · atualização automática a cada 5 minutos';
+      state.topicCounts=data.topicCounts||{};renderFolderPicker();$('last-update').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});$('last-update').title='Última atualização · atualização automática a cada 1 minuto';
     } catch (error) { if(version!==loadVersion)return;$('list').innerHTML = `<div class="empty">${escape(error.message)}</div>`; }
   }
   let selectedAttachments=[];
@@ -159,7 +159,7 @@
       const linkParams=new URLSearchParams(location.search),clientEmailId=Number(linkParams.get('clientEmailId')),messageId=Number(linkParams.get('messageId'));
       if(clientEmailId>0||messageId>0){const linked=await api('agent.mailboxMessage',clientEmailId>0?{clientEmailId}:{id:messageId});if(linked)await openMessage(Number(linked.id),linked);}
       if(new URLSearchParams(location.search).get('compose')==='1'){let draft;try{draft=JSON.parse(sessionStorage.getItem('affinity-email-draft')||'null')}catch{}sessionStorage.removeItem('affinity-email-draft');compose();if(draft){const client=state.clients.find(c=>String(c.email||'').toLowerCase()===String(draft.to||'').toLowerCase());$('client').value=client?String(client.id):'';$('to').value=draft.to||client?.email||'';$('subject').value=draft.subject||'';$('message').value=draft.body||'';}}
-      setInterval(() => {void load(false);void loadFolders().catch(()=>{});}, 300000);
+      setInterval(() => {void load(false);void loadFolders().catch(()=>{});}, 60000);
     } catch (error) { notify(error.message, 'error'); }
   }
   document.querySelectorAll('[data-folder]').forEach(button => button.onclick = () => setFolder(button.dataset.folder));
