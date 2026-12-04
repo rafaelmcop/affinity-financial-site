@@ -125,7 +125,15 @@
       const data = await api('agent.mailbox', {folder: state.folder, folderId: state.folderId, search: $('search').value});
       if(version!==loadVersion)return;
       const unreadBefore=Number(data.unread||0);if(state.lastUnread!==null&&unreadBefore>state.lastUnread)playNewEmailSound();state.lastUnread=unreadBefore;
-      state.items = data.items || []; renderList();
+      const priorSelection=state.selected;
+      state.items = data.items || [];
+      if(priorSelection&&!priorSelection.legacyClientEmail&&!state.items.some(item=>item.id===priorSelection.id)){
+        selectionVersion++;state.selected=null;state.openingId=null;
+        const url=new URL(location.href);url.searchParams.delete('messageId');history.replaceState(history.state,'',url);
+        $('detail').innerHTML='<div class="empty">Nenhuma mensagem restante nesta pasta.</div>';
+        if(!state.items.length){$('detail').classList.remove('mobile-open');$('list').classList.remove('mobile-hidden');}
+      }
+      renderList();
       if (!state.selected && state.items.length && !new URLSearchParams(location.search).has('messageId') && !new URLSearchParams(location.search).has('clientEmailId')) await openMessage(state.items[0].id);
       if(version!==loadVersion)return;
       for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(state.lastUnread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
@@ -151,13 +159,13 @@
       const linkParams=new URLSearchParams(location.search),clientEmailId=Number(linkParams.get('clientEmailId')),messageId=Number(linkParams.get('messageId'));
       if(clientEmailId>0||messageId>0){const linked=await api('agent.mailboxMessage',clientEmailId>0?{clientEmailId}:{id:messageId});if(linked)await openMessage(Number(linked.id),linked);}
       if(new URLSearchParams(location.search).get('compose')==='1'){let draft;try{draft=JSON.parse(sessionStorage.getItem('affinity-email-draft')||'null')}catch{}sessionStorage.removeItem('affinity-email-draft');compose();if(draft){const client=state.clients.find(c=>String(c.email||'').toLowerCase()===String(draft.to||'').toLowerCase());$('client').value=client?String(client.id):'';$('to').value=draft.to||client?.email||'';$('subject').value=draft.subject||'';$('message').value=draft.body||'';}}
-      setInterval(() => load(false), 300000);
+      setInterval(() => {void load(false);void loadFolders().catch(()=>{});}, 300000);
     } catch (error) { notify(error.message, 'error'); }
   }
   document.querySelectorAll('[data-folder]').forEach(button => button.onclick = () => setFolder(button.dataset.folder));
   $('folder-select').onchange=()=>{const value=$('folder-select').value;if(value.startsWith('custom:'))setFolder('custom',Number(value.split(':')[1]));else setFolder(value)};
   let searchTimer; $('search').oninput = () => { clearTimeout(searchTimer); searchTimer=setTimeout(load,350); };
-  $('sync').onclick = async () => { const button=$('sync'); button.disabled=true; button.textContent='…'; try { const result=await api('agent.syncInbox',{},true); notify(`${result.imported || 0} mensagem(ns) verificada(s).`); await load(); } catch(error){notify(error.message,'error')} finally{button.disabled=false;button.textContent='↻'} };
+  $('sync').onclick = async () => { const button=$('sync'); button.disabled=true; button.textContent='…'; try { const result=await api('agent.syncInbox',{},true); notify(`${result.imported || 0} mensagem(ns) verificada(s).`); await Promise.all([load(),loadFolders()]); } catch(error){notify(error.message,'error')} finally{button.disabled=false;button.textContent='↻'} };
   $('compose').onclick = () => compose(); $('cancel').onclick = () => $('modal').classList.remove('open'); $('client').onchange = () => { const client=state.clients.find(item=>item.id===Number($('client').value)); $('to').value=client?.email||''; };
   $('to').oninput=()=>{const client=state.clients.find(item=>item.id===Number($('client').value));if(client&&String(client.email||'').toLowerCase()!==$('to').value.trim().toLowerCase())$('client').value='';};
   $('form').onsubmit = async event => { event.preventDefault(); const send=$('send'); send.disabled=true; send.textContent='Enviando…'; try { const attachments=await Promise.all(selectedAttachments.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({filename:file.name,content:String(reader.result).split(',')[1]});reader.onerror=()=>reject(Error('Não foi possível ler '+file.name));reader.readAsDataURL(file);}))); await api('agent.sendMailboxEmail',{attachments,replyToId:state.replyToId||undefined,clientId:state.replyToId?undefined:Number($('client').value)||undefined,to:$('to').value.trim(),subject:$('subject').value,body:$('message').value},true); $('modal').classList.remove('open'); notify('E-mail enviado e registrado no portal.'); state.folder='sent';state.selected=null;state.openingId=null;selectionVersion++; document.querySelectorAll('[data-folder]').forEach(item=>item.classList.toggle('primary',item.dataset.folder==='sent')); await load(); } catch(error){notify(error.message,'error')} finally{send.disabled=false;send.textContent='Enviar'} };

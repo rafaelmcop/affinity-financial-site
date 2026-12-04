@@ -95,6 +95,7 @@ import {paymentCaseIdentity} from './payment-case-identity.js';
 import {actOnNotification,notificationResolution} from './notification-actions.js';
 import {relayAccessCode,pollAccessCodes,accessCodeProvider} from './assistant-access-codes.js';
 import {completePaymentCase,linkPaymentCaseContact} from './payment-case-complete.js';
+import {reconcileInbox} from './mailbox-provider-presence.js';
 import {readableMailboxBody} from './mailbox-body.js';
 import {renderWhatsAppPage} from './affinity-agent-whatsapp-portal.js';
 import {paymentCaseInteractionsSQL} from './payment-case-interactions.js';
@@ -39272,7 +39273,7 @@ async function syncIcloudInbox(env, agentEmail) {
     const allInboxLine = allInboxSearch.text.match(/(?:^|\r\n)\* SEARCH([^\r\n]*)/i)?.[1] || "";
     for (const uid of allInboxLine.trim().split(/\s+/).filter(Boolean)) uidSet.add(uid);
     const knownInbox = await env.DB.prepare(
-      "SELECT imapUid FROM agentMailboxEmails WHERE lower(agentEmail)=? AND direction='received' AND imapUid IS NOT NULL AND folderId IS NULL"
+      "SELECT imapUid FROM agentMailboxEmails WHERE lower(agentEmail)=? AND direction='received' AND imapUid IS NOT NULL AND folderId IS NULL AND deletedAt IS NULL"
     ).bind(owner).all();
     const knownInboxUids = new Set(knownInbox.results.map((row) => String(row.imapUid)));
     const deliverySearch=await client.command(`A${sequence++}`,`UID SEARCH SINCE ${imapDate(since)} OR FROM "mailer-daemon" OR FROM "postmaster" OR SUBJECT "Undeliverable" OR SUBJECT "Delivery" SUBJECT "Returned mail"`);
@@ -39367,6 +39368,7 @@ async function syncIcloudInbox(env, agentEmail) {
       ).run();
       imported++;
     }
+    if(config.mailboxProtocol!=='graph')await reconcileInbox(env,owner,command=>client.command(`R${sequence++}`,command));
     let sentFolderSelected = false;
     try{await flushApplicationPdfArchive(env,owner,cmd=>client.command(`A${sequence++}`,cmd));}catch(error){console.error('application_pdf_mail_archive_pending',owner);try{const alert={event:'email',state:'error',path:'/api/application-copy/archive',errorCode:'application_pdf_archive_pending'};await recordSyncLog(env.DB,owner,alert);await notifyImportantLog(env,owner,alert,sendEmail);}catch{}}
     for (const folderName of ["Sent Messages", "Sent", "INBOX.Sent", "[Gmail]/Sent Mail", "[Gmail]/Enviados"]) {
