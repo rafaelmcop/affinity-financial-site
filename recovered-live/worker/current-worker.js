@@ -47432,6 +47432,11 @@ var cloudflare_staging_default = {
       if (origin === url.origin) headers["Access-Control-Allow-Origin"] = origin;
       return secureResponse(new Response(null, { status: 204, headers }));
     }
+    // Modules must stay on the document origin: cross-origin redirects require CORS.
+    if(url.protocol==='https:'&&url.hostname==='affinityfc.org'&&['GET','HEAD'].includes(request.method)&&/\.m?js$/i.test(url.pathname)&&!url.pathname.startsWith('/api/')){
+      const assetUrl=new URL(url);assetUrl.hostname='www.affinityfc.org';if(assetUrl.pathname==='/assets/pdf-D4EPeiVb.js')assetUrl.pathname='/vendor/pdf.mjs';
+      return secureResponse(await env.ASSETS.fetch(new Request(assetUrl,request)));
+    }
     if (url.hostname === "affinityfc.org" || url.protocol === "http:") {
       url.protocol = "https:";
       url.hostname = "www.affinityfc.org";

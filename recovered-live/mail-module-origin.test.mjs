@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';
+test('bare-domain JavaScript modules are served without cross-origin redirects or API bypass',async()=>{
+ const source=readFileSync(new URL('./worker/current-worker.js',import.meta.url),'utf8');const start=source.indexOf("    // Modules must stay on the document origin:"),end=source.indexOf('    if (url.hostname === "affinityfc.org" ||',start);
+ const route=vm.runInNewContext('(async(request,env)=>{const url=new URL(request.url);'+source.slice(start,end)+'return null;})',{URL,Request,secureResponse:r=>r});
+ for(const path of ['/email-attachment-links.js?v=3','/vendor/pdf.mjs','/assets/pdf-D4EPeiVb.js']){const seen=[];const r=await route(new Request('https://affinityfc.org'+path),{ASSETS:{fetch:async request=>{seen.push(request.url);return new Response('export const ready=true',{headers:{'content-type':'text/javascript'}})}}});assert.equal(r.status,200);assert.equal(r.headers.get('location'),null);assert.equal(seen.length,1);assert.match(seen[0],/^https:\/\/www.affinityfc.org\//);}
+ for(const [url,method]of [['https://affinityfc.org/api/private.js','GET'],['https://affinityfc.org/file.js','POST'],['http://affinityfc.org/file.js','GET'],['https://untrusted.test/file.js','GET']])assert.equal(await route(new Request(url,{method}),{ASSETS:{fetch:()=>{throw Error('Must not bypass routing')}}}),null);
+});
