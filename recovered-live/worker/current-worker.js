@@ -1,3 +1,4 @@
+import {blockedAutomationRecipient,customerEmail,assertAutomationRecipients} from './recipient-domain-policy.js';
 import {runtimeFailureCode} from './runtime-failure-code.js';
 import {isApplicationPdfCopy,queueApplicationPdfArchive,flushApplicationPdfArchive} from './application-mail-archive.js';
 import {applicationCompletionMissing} from './application-completion.js';
@@ -657,6 +658,7 @@ async function decryptSmtpPassword(value, secret) {
 }
 __name(decryptSmtpPassword, "decryptSmtpPassword");
 async function sendEmail(env, options) {
+  const {automatic=false,...mailOptions}=options;if(automatic)assertAutomationRecipients(mailOptions);options=mailOptions;
   const config = await env.DB.prepare(
     "SELECT * FROM smtpConfig ORDER BY id DESC LIMIT 1"
   ).first();
@@ -681,7 +683,8 @@ __name(sendEmail, "sendEmail");
 async function agentSmtpAuth(env,owner,config){return await emailOAuthToken(env,owner,{open:value=>decryptSmtpPassword(value,env.JWT_SECRET),seal:value=>encryptSmtpPassword(value,env.JWT_SECRET)})||{user:String(config.user),pass:await decryptSmtpPassword(String(config.password),env.JWT_SECRET)};}
 async function agentImapCommand(env,owner,config,password){const auth=await emailOAuthToken(env,owner,{open:value=>decryptSmtpPassword(value,env.JWT_SECRET),seal:value=>encryptSmtpPassword(value,env.JWT_SECRET)});return auth?'AUTHENTICATE XOAUTH2 '+Buffer2.from('user='+auth.user+'\x01auth=Bearer '+auth.accessToken+'\x01\x01').toString('base64'):`LOGIN ${quoteImap(String(config.imapUser||config.user))} ${quoteImap(password)}`;}
 async function sendAgentEmail(env, agentEmail, options) {
-  const owner=agentEmail.toLowerCase(),{historyClientId,assistantIdentity,platformMail,transientAttachments,...mailOptions}=options;
+  const owner=agentEmail.toLowerCase(),{historyClientId,assistantIdentity,platformMail,transientAttachments,automatic=false,...mailOptions}=options;
+  if(automatic)assertAutomationRecipients(mailOptions);
   Object.assign(mailOptions,await businessMail(env,owner,mailOptions));
   let clientId=Number(historyClientId)||null;if(mailOptions.attachments?.length&&!clientId&&typeof mailOptions.to==='string'){const customers=(await env.DB.prepare('SELECT id FROM crmClients WHERE lower(assignedAdminEmail)=? AND lower(trim(email))=? LIMIT 2').bind(owner,mailOptions.to.trim().toLowerCase()).all()).results;if(customers.length===1)clientId=Number(customers[0].id);}
   const archiveIds=transientAttachments?[]:await reserveEmailAttachments(env,owner,mailOptions.attachments,clientId);
@@ -42611,7 +42614,7 @@ async function backfillStoredCalendlyPhones(env, agentEmail) {
 __name(backfillStoredCalendlyPhones, "backfillStoredCalendlyPhones");
 __name2(backfillStoredCalendlyPhones, "backfillStoredCalendlyPhones");
 function sourceEmail(value) {
-  return String(value || "").trim().toLowerCase();
+  return customerEmail(value);
 }
 __name(sourceEmail, "sourceEmail");
 __name2(sourceEmail, "sourceEmail");
@@ -44789,7 +44792,7 @@ Detalhes: ${details}` : ""}`;
     }
   }
   if (name === "agent.savePcSheet") {
-    const owner = adminEmail.toLowerCase(), policyNumber = normalizePolicyNumber(input.policyNumber), clientName = String(input.clientName ?? "").trim(), clientEmail = String(input.clientEmail ?? "").trim().toLowerCase(), clientPhone = String(input.clientPhone ?? "").trim(), birthDate = String(input.birthDate ?? "").trim();
+    const owner = adminEmail.toLowerCase(), policyNumber = normalizePolicyNumber(input.policyNumber), clientName = String(input.clientName ?? "").trim(), clientEmail = customerEmail(input.clientEmail), clientPhone = String(input.clientPhone ?? "").trim(), birthDate = String(input.birthDate ?? "").trim();
     if (!policyNumber || !clientName)
       return trpcError("Revise os dados extra\xEDdos");
     const birthday = parseAmericanBirthDate(birthDate);
@@ -45487,6 +45490,7 @@ Affinity Financial Consulting`,
         let importedClients2 = 0, importedPolicies2 = 0, updatedPolicies2 = 0;
         const knownPolicies2 = await env.DB.prepare("SELECT id,clientId,policyNumber,status FROM agentPolicies WHERE lower(agentEmail)=?").bind(owner).all();
         for (const record of (browserClaim?records2.slice(browserClaim.start,browserClaim.end):records2)) {
+          record.email=customerEmail(record.email);
           const canonicalPolicyNumber = normalizePolicyNumber(record.policyNumber);
           const existingPolicy = canonicalPolicyNumber ? (knownPolicies2.results || []).find((policy) => normalizePolicyNumber(policy.policyNumber) === canonicalPolicyNumber) || null : null;
           let client = await findCrmPerson(env,owner,record,existingPolicy?.clientId||0);
@@ -45660,6 +45664,7 @@ Affinity Financial Consulting`,
       const result = await readNationalLifeRecords(saved);
       let importedClients = 0, importedPolicies = 0, updatedPolicies = 0;
       for (const record of result.records) {
+        record.email=customerEmail(record.email);
         const normalizedPolicy = String(record.policyNumber || "").replace(/[^a-z0-9]/gi, "").toUpperCase();
         const existingPolicy = normalizedPolicy ? await env.DB.prepare("SELECT id,clientId FROM agentPolicies WHERE lower(agentEmail)=? AND upper(replace(replace(policyNumber,'-',''),' ',''))=? LIMIT 1").bind(owner, normalizedPolicy).first() : null;
         let client = await findCrmPerson(env,owner,record,existingPolicy?.clientId||0);
@@ -47653,14 +47658,14 @@ var cloudflare_staging_default = {
   async scheduled(controller, env, ctx) {
     if(controller.cron==='*/5 * * * *')ctx.waitUntil(flushSecurityAlerts(env,mail=>sendEmailIfConfigured(env,mail)).catch(()=>console.error('security_alert_pending')));
     ctx.waitUntil(pendingCommunicationProgress(env).catch(()=>console.error('crm_communication_progress_pending')));
-    ctx.waitUntil(runApplicationLifecycle(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:(owner,mail)=>sendAgentEmail(env,owner,{...mail,platformMail:true,transientAttachments:true}),definitelyNotSent:emailDefinitelyNotSent,alert:details=>sendEmailIfConfigured(env,{to:'info@affinityfc.org',subject:'Affinity Portal · Application processing needs attention',html:'<p>Application #'+Number(details.applicationId)+' · '+escapeAutomationHtml(details.code)+'</p>'})}).catch(()=>console.error('application_lifecycle_pending')));
+    ctx.waitUntil(runApplicationLifecycle(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:(owner,mail)=>sendAgentEmail(env,owner,{...mail,automatic:true,platformMail:true,transientAttachments:true}),definitelyNotSent:emailDefinitelyNotSent,alert:details=>sendEmailIfConfigured(env,{to:'info@affinityfc.org',subject:'Affinity Portal · Application processing needs attention',html:'<p>Application #'+Number(details.applicationId)+' · '+escapeAutomationHtml(details.code)+'</p>'})}).catch(()=>console.error('application_lifecycle_pending')));
     if(controller.cron==='* * * * *'){
       ctx.waitUntil(flushImportantAlerts(env,sendEmail).catch(()=>console.error('system_alert_delivery_pending')));
       ctx.waitUntil(runReferralQueues(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),bridge:contactBridge,send:(owner,input)=>meetingSendTransport(new URL('/send',env.WHATSAPP_BRIDGE_URL),{method:'POST',headers:{prefer:'respond-async'},body:JSON.stringify(input),fetcher:(url,init)=>contactBridge(env,owner,new URL(url).pathname.slice(1)+new URL(url).search,init.method||'GET',init.body?JSON.parse(init.body):{},{async:init.headers?.prefer==='respond-async'})})}).catch(()=>console.error('referral_queue_pending')));
-      ctx.waitUntil(syncAgentTeamReplies(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_team_replies_pending')).then(()=>runTeamReplyAlerts(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),email:mail=>sendEmail(env,{from:'"Affinity Portal" <info@affinityfc.org>',...mail})})).catch(()=>console.error('agent_team_reply_alert_pending')));
-      ctx.waitUntil(runEventReminders(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:mail=>sendEmail(env,{from:'\"Affinity Portal\" <info@affinityfc.org>',...mail})}).catch(()=>console.error('event_reminders_pending')));
+      ctx.waitUntil(syncAgentTeamReplies(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_team_replies_pending')).then(()=>runTeamReplyAlerts(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),email:mail=>sendEmail(env,{from:'"Affinity Portal" <info@affinityfc.org>',...mail,automatic:true})})).catch(()=>console.error('agent_team_reply_alert_pending')));
+      ctx.waitUntil(runEventReminders(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:mail=>sendEmail(env,{from:'\"Affinity Portal\" <info@affinityfc.org>',...mail,automatic:true})}).catch(()=>console.error('event_reminders_pending')));
       ctx.waitUntil(drainAgentDirectoryImports(env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_directory_import_pending')));
-      ctx.waitUntil(runAgentRelationshipAutomations(env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),sendWhatsApp:(owner,input)=>sendAgentTeamWhatsapp(env,owner,input),encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),image:async path=>{const response=await env.ASSETS.fetch(new Request('https://www.affinityfc.org'+path));if(!response.ok)throw Error('campaign_image_unavailable');return new Uint8Array(await response.arrayBuffer());},sendEmail:async(owner,mail)=>{if(await mailAutomationBlocked(env,owner))throw Error('mail_automation_paused');init_icloud_email();return sendAgentEmail(env,owner,{...mail,transientAttachments:!!mail.attachments?.some(file=>file.cid)});}}).catch(()=>console.error('agent_relationship_automation_pending')));
+      ctx.waitUntil(runAgentRelationshipAutomations(env,{canUseWhatsApp:owner=>agentTeamWhatsappAllowed(env,owner),whatsappReady:owner=>agentTeamWhatsappReady(env,owner),sendWhatsApp:(owner,input)=>sendAgentTeamWhatsapp(env,owner,input),encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),image:async path=>{const response=await env.ASSETS.fetch(new Request('https://www.affinityfc.org'+path));if(!response.ok)throw Error('campaign_image_unavailable');return new Uint8Array(await response.arrayBuffer());},sendEmail:async(owner,mail)=>{if(await mailAutomationBlocked(env,owner))throw Error('mail_automation_paused');init_icloud_email();return sendAgentEmail(env,owner,{...mail,automatic:true,transientAttachments:!!mail.attachments?.some(file=>file.cid)});}}).catch(()=>console.error('agent_relationship_automation_pending')));
     ctx.waitUntil(flushWhatsappPolicies(env,owner=>contactBridge(env,owner,'policy','POST')).then(()=>importConnectedWhatsapp(env,{bridge:contactBridge,store:storeCentralContacts,protect:protectInternalContacts})).catch(()=>console.error('whatsapp_maintenance_pending')));ctx.waitUntil(runMeetingReminders(env,meetingReminderServices(env)).catch(()=>console.error('meeting_reminders_pending')));return;}
 
     ctx.waitUntil(Promise.resolve().then(()=>{init_icloud_email();return recoverEmailAttachments(env,{open:openAgentImap,quote:quoteImap,literal:extractLiteral,parse:source=>import_mailparser.simpleParser(Buffer2.from(source))});}).then(()=>readPendingEmailDocuments(env)).catch(()=>console.error('email_attachment_maintenance_failed')));
@@ -47687,7 +47692,7 @@ var cloudflare_staging_default = {
     }
     // Calendar sync runs at first daily dashboard access or on manual request.
     if (controller.cron === "*/15 * * * *") {
-      ctx.waitUntil(leadSchema(env).then(()=>enforceAgentSetupDeadlines(env,configuredAccess,{send:mail=>sendEmail(env,mail),definitelyNotSent:emailDefinitelyNotSent})).catch(()=>console.error("agent_setup_deadline_maintenance_failed")));
+      ctx.waitUntil(leadSchema(env).then(()=>enforceAgentSetupDeadlines(env,configuredAccess,{send:mail=>sendEmail(env,{...mail,automatic:true}),definitelyNotSent:emailDefinitelyNotSent})).catch(()=>console.error("agent_setup_deadline_maintenance_failed")));
       return;
     }
     if (controller.cron === "15 11 * * *") {
@@ -47999,6 +48004,7 @@ ${signatureLines.join("\n")}`.trim();
       }
       const policies = await env.DB.prepare(policySql).bind(...policyBinds).all();
       for (const policy of policies.results) {
+        if(blockedAutomationRecipient(policy.email))continue;
         if (deliveryBudget <= 0) return;
         try {
           const preference = await env.DB.prepare("SELECT isActive FROM crmAutomationSubscriptions WHERE agentEmail=? AND clientId=? AND occasion='policy_anniversary'").bind(String(automation.agentEmail).toLowerCase(), Number(policy.clientId)).first();
@@ -48045,6 +48051,7 @@ ${signatureLines.join("\n")}`.trim();
         try {
           deliveryBudget -= 1;
           const sentMail = await sendAgentEmail(env, String(automation.agentEmail), {
+            automatic:true,
             to: String(policy.email),
             subject,
             html: await automationFooter(env, automation, policy, clientEmailHtml(
@@ -48133,6 +48140,7 @@ ${signatureLines.join("\n")}`.trim();
       birthdayHolds=new Set(((await env.DB.prepare("SELECT clientId FROM birthdayIdentityHolds WHERE owner=? AND day IN (?,'*')").bind(String(automation.agentEmail).toLowerCase(),`${year}-${eastern.month}-${eastern.day}`).all()).results||[]).map(row=>Number(row.clientId)));
     }
     for (const client of clients.results) {
+      if(blockedAutomationRecipient(client.email))continue;
       if(occasion==='birthday'&&(!birthdayIdentitySafe(client,birthdayPolicies)||birthdayHolds.has(Number(client.id))))continue;
       if (deliveryBudget <= 0) return;
       try {
@@ -48172,6 +48180,7 @@ ${signatureLines.join("\n")}`.trim();
           env,
           String(automation.agentEmail),
           {
+            automatic:true,
             to: String(client.email),
             subject: personalize(automation.subject || automation.title),
             html: await automationFooter(env, automation, client, clientEmailHtml(
@@ -48522,7 +48531,7 @@ he/he.js:
 //# sourceMappingURL=current-worker.js.map
 function meetingReminderServices(env){return{
  async validate(owner,meeting){const connection=await env.DB.prepare('SELECT * FROM agentCalendlyConnections WHERE lower(agentEmail)=?').bind(owner).first();if(!connection)return null;const token=await decryptSmtpPassword(connection.encryptedToken,env.JWT_SECRET);const eventId=calendlyUuid(meeting.eventUri),inviteeId=calendlyUuid(meeting.inviteeUri);if(!eventId||!inviteeId)return null;const event=(await calendlyRequest(token,'/scheduled_events/'+encodeURIComponent(eventId),{signal:AbortSignal.timeout(12000)})).resource;const invitee=(await calendlyRequest(token,'/scheduled_events/'+encodeURIComponent(eventId)+'/invitees/'+encodeURIComponent(inviteeId),{signal:AbortSignal.timeout(12000)})).resource;if(!event||!invitee||!event.event_memberships?.some(member=>member.user===connection.userUri))return null;if(event.status!=='active'||invitee.status!=='active'){await env.DB.prepare("UPDATE calendlyMeetings SET status='canceled',updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(agentEmail)=?").bind(meeting.id,owner).run();return null;}return{status:'active',startTime:event.start_time,meetingUrl:event.location?.join_url||event.location?.location||'',inviteeName:invitee.name||meeting.inviteeName,inviteeEmail:invitee.email||meeting.inviteeEmail,inviteePhone:invitee.text_reminder_number||calendlyPhoneFromAnswers(invitee.questions_and_answers||[])||calendlyPhoneFrom(invitee)||meeting.inviteePhone};},
- async email(owner,options){if(await mailAutomationBlocked(env,owner))throw Object.assign(Error('A automação desta conta de e-mail está pausada por falha de autenticação.'),{code:'EAUTH',command:'AUTH'});init_icloud_email();return sendAgentEmail(env,owner,{...options,html:clientEmailHtml('<p>'+escapeAutomationHtml(options.text).replace(/https:\/\/[^\s<>]+/g,url=>'<a href="'+url+'">'+url+'</a>').replaceAll('\n','<br>')+'</p>')});},
+ async email(owner,options){if(await mailAutomationBlocked(env,owner))throw Object.assign(Error('A automação desta conta de e-mail está pausada por falha de autenticação.'),{code:'EAUTH',command:'AUTH'});init_icloud_email();return sendAgentEmail(env,owner,{...options,automatic:true,html:clientEmailHtml('<p>'+escapeAutomationHtml(options.text).replace(/https:\/\/[^\s<>]+/g,url=>'<a href="'+url+'">'+url+'</a>').replaceAll('\n','<br>')+'</p>')});},
  async record(owner,meeting,delivery){if(!meeting.clientId)return;const own=await env.DB.prepare('SELECT id FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(meeting.clientId,owner).first();if(!own)return;if(delivery.channel==='email')await env.DB.prepare("INSERT INTO clientEmails(agentEmail,clientId,direction,externalId,subject,body,fromEmail,toEmail,sentAt,visibility) VALUES(?,?,'sent',?,?,?,?,?,CURRENT_TIMESTAMP,'automation')").bind(owner,meeting.clientId,delivery.sent?.messageId||null,delivery.subject,delivery.message,delivery.sent?.fromEmail||owner,delivery.recipient).run();await env.DB.prepare('INSERT INTO crmActivities(clientId,type,content,createdBy) VALUES(?,?,?,?)').bind(meeting.clientId,delivery.channel==='email'?'email':'whatsapp','Aviso automático de reunião: '+delivery.stage+' · '+delivery.message,owner).run();}
 };}
 async function syncMeetingReminderCalendars(env){await meetingReminderSchema(env);const owners=(await env.DB.prepare("SELECT c.* FROM agentCalendlyConnections c JOIN meetingReminderSettings s ON s.owner=lower(c.agentEmail) JOIN adminAccounts a ON lower(a.email)=s.owner WHERE s.enabled=1 AND c.status='connected' AND a.isActive=1 AND a.status='approved' AND a.portalDeletedAt IS NULL ORDER BY coalesce(c.lastSyncAt,'1970-01-01') LIMIT 10").all()).results||[];for(const connection of owners){const owner=String(connection.agentEmail).toLowerCase();try{const token=await decryptSmtpPassword(connection.encryptedToken,env.JWT_SECRET);await ensureMeetingWebhook(env,owner,connection,(path,options)=>calendlyRequest(token,path,options));await syncCalendlyForAgent(env,owner,{reminders:true});await runMeetingReminders(env,meetingReminderServices(env),{owner});}catch{console.error('meeting_calendar_refresh_pending');}}}

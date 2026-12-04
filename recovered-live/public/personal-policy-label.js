@@ -1,4 +1,4 @@
-import {installPrintClientSearch} from './print-client-search.js?v=1';
+import {installPrintClientSearch} from './print-client-search.js?v=2';
 import {requiredPostalAddress,makeBoxSeal,combineThermalDocuments} from './policy-box-seal.js?v=1';
 import {requiredClientName,makeThankYouLetter,loadLetterFontkit} from './policy-print-kit.js?v=1';
 import QRCode from './vendor/qrcode.mjs';
@@ -27,7 +27,9 @@ export async function makePolicyLabel(agent,clientName,logoBytes){
 const printDialogs=new WeakMap();
 export function installPolicyPrintDialog(){
  const dialog=document.getElementById('personal-label-dialog');if(!dialog)return null;if(printDialogs.has(dialog))return printDialogs.get(dialog);
- const $=id=>document.getElementById(id);let agent=null,generation=0;
+ const $=id=>document.getElementById(id);let agent=null,generation=0,selectedClient=null;
+ $('label-client').addEventListener('input',()=>{selectedClient=null;});
+ $('label-client').addEventListener('affinity-print-client-selected',event=>{selectedClient=event.detail;});
  installPrintClientSearch($('label-client'),$('label-client-address'));
  const openProfile=async()=>{clearDownloads();$('personal-label-dialog').showModal();$('personal-agent').textContent='Carregando seus dados…';$('label-status').textContent='';$('personal-label-download').disabled=true;try{const r=await fetch('/api/materials/personalization',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível carregar seu perfil.');agent=data;$('seal-sender-name').value=agent.senderName||agent.name||'';$('seal-sender-address').value=agent.senderAddress||'';$('personal-agent').textContent=[agent.name,agent.phone,agent.email].filter(Boolean).join(' · ');if(!agent.phone&&!agent.email)throw Error('Adicione seu telefone ou e-mail profissional em Perfil antes de gerar a etiqueta.');$('personal-label-download').disabled=false;return agent;}catch(e){$('personal-agent').textContent=e.message;return null;}};
  $('personal-label-open')?.addEventListener('click',()=>void openProfile());
@@ -46,17 +48,20 @@ export function installPolicyPrintDialog(){
    const [logo,template,font,fontkit]=await Promise.all([read('/policy-welcome-logo.png'),read('/print-templates/thank-you-letter-v1.pdf'),read('/print-templates/Caladea-Regular.ttf'),loadLetterFontkit()]);
    const [label,letter,seal]=await Promise.all([makePolicyLabel(agent,name,logo),makeThankYouLetter(template,name,font,fontkit),makeBoxSeal(agent,name,address,{name:senderName,address:senderAddress})]);
    if(printGeneration!==generation)return;
+   const savedResponse=await fetch('/api/materials/client-address',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({name,address,clientId:selectedClient?.clientId})});
+   const savedAddress=await savedResponse.json();if(!savedResponse.ok)throw Error(savedAddress.error||'Não foi possível salvar o endereço. Tente gerar novamente.');
+   if(printGeneration!==generation)return;
    const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),files=[['download-letter',letter,'carta-de-agradecimento-'+slug+'.pdf']];
    if(combined)files.push(['download-thermal',await combineThermalDocuments(label,seal),'etiqueta-e-lacre-'+slug+'.pdf']);else files.push(['download-label',label,'etiqueta-'+slug+'.pdf'],['download-seal',seal,'lacre-'+slug+'.pdf']);
    for(const id of ['download-label','download-seal','download-thermal'])$(id).hidden=combined?id!=='download-thermal':id==='download-thermal';
    for(const [id,bytes,filename]of files){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));downloads.push(url);$(id).href=url;$(id).download=filename;}
-   $('print-files').hidden=false;$('label-status').textContent='Documentos prontos. Etiqueta: 4×6; lacre: 6×4 horizontal; carta: Letter. Imprima em tamanho real (100%), permitindo a rotação das páginas.';
+   $('print-files').hidden=false;$('label-status').textContent=(savedAddress.saved?'Endereço salvo na ficha do cliente. ':'')+'Documentos prontos. Etiqueta: 4×6; lacre: 6×4 horizontal; carta: Letter. Imprima em tamanho real (100%), permitindo a rotação das páginas.';
   }catch(error){$('label-status').textContent=error.message||'Não foi possível gerar os documentos.';}finally{button.disabled=false;for(const id of [...fields,'label-output-mode'])$(id).disabled=false;}
  });
  $('personal-label-open')?.addEventListener('click',clearDownloads);
  const requested=new URLSearchParams(location.search);if(requested.has('clientId')||requested.has('applicationId')){
   $('personal-label-open')?.click();const query=new URLSearchParams();for(const key of ['clientId','applicationId'])if(requested.has(key))query.set(key,requested.get(key));
-  fetch('/api/materials/client?'+query,{credentials:'same-origin',cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Cliente não encontrado.');$('label-client').value=data.name||'';$('label-client-address').value=data.address||'';$('label-status').textContent=data.address?'Confira o nome e endereço antes de gerar.':'Complete o endereço antes de gerar.';}).catch(error=>$('label-status').textContent=error.message);
+  fetch('/api/materials/client?'+query,{credentials:'same-origin',cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Cliente não encontrado.');selectedClient=data;$('label-client').value=data.name||'';$('label-client-address').value=data.address||'';$('label-status').textContent=data.address?'Confira o nome e endereço antes de gerar.':'Complete o endereço antes de gerar.';}).catch(error=>$('label-status').textContent=error.message);
  }
  window.addEventListener('pagehide',clearDownloads);
  window.addEventListener('affinity-assistant-context-changed',()=>{generation++;agent=null;clearDownloads();for(const id of fields)$(id).value='';dialog.close();});

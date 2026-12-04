@@ -6,7 +6,7 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 test('email opens first message once, preserves manual selection and honors direct links',async()=>{
  const source=read('./public/agent-email.js');
  const fn=source.slice(source.indexOf('  async function load(showLoading'),source.indexOf('  let selectedAttachments'));
- const nodes=new Map();const opened=[];const context={URLSearchParams,location:{search:''},state:{folder:'inbox',items:[],selected:null},$:id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:''});return nodes.get(id)},api:async()=>({items:[{id:7},{id:8}]}),renderList(){},openMessage:async id=>{opened.push(id);context.state.selected={id}},playNewEmailSound(){},escape:String};
+ const nodes=new Map();const opened=[];const context={loadVersion:0,renderFolderPicker(){},URLSearchParams,location:{search:''},state:{folder:'inbox',items:[],selected:null},$:id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:''});return nodes.get(id)},api:async()=>({items:[{id:7},{id:8}]}),renderList(){},openMessage:async id=>{opened.push(id);context.state.selected={id}},playNewEmailSound(){},escape:String};
  vm.createContext(context);vm.runInContext(fn,context);await context.load();assert.deepEqual(opened,[7]);await context.load(false);assert.deepEqual(opened,[7]);context.state.selected=null;context.location.search='?messageId=8';await context.load();assert.deepEqual(opened,[7]);context.location.search='';context.api=async()=>({items:[]});await context.load();assert.deepEqual(opened,[7]);
 });
 test('WhatsApp opens first visible conversation only while connected and without a selection',async()=>{
