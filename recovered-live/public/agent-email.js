@@ -33,7 +33,7 @@
   function unlockAudio(){try{audioContext ||= new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();state.audioReady=true}catch{}}
   function playNewEmailSound(){if(!state.audioReady)return;try{const now=audioContext.currentTime,gain=audioContext.createGain();gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.16,now+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+.7);gain.connect(audioContext.destination);[[659,0,.18],[880,.22,.32]].forEach(([frequency,delay,duration])=>{const oscillator=audioContext.createOscillator();oscillator.type='sine';oscillator.frequency.value=frequency;oscillator.connect(gain);oscillator.start(now+delay);oscillator.stop(now+delay+duration)});}catch{}}
   document.addEventListener('pointerdown',unlockAudio,{once:true});document.addEventListener('keydown',unlockAudio,{once:true});
-  function date(value) { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? String(value || '') : parsed.toLocaleString('pt-BR'); }
+  function date(value) { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? String(value || '') : parsed.toLocaleString('en-US',{month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}); }
   const topicLabels = {returned_payment:'Pagamento retornado',exams:'Exame solicitado',extra_information:'Informações adicionais',documents:'Documento ou assinatura',underwriting:'Análise e status',general:'Geral'};
   function topic(email) { const value=email.topic || 'general'; return value === 'general' ? '' : `<span class="topic ${escape(value)}">${escape(topicLabels[value] || 'Geral')}</span>`; }
   function folderOptions(selectedId = null) { return '<option value="">Entrada / Enviados</option>' + state.folders.map(folder => `<option value="${folder.id}" ${Number(selectedId)===folder.id?'selected':''}>${escape(folder.name)}</option>`).join(''); }
@@ -56,9 +56,9 @@
   function renderList() {
     const list = $('list'),scrollTop=list.scrollTop;
     if (!state.items.length) { list.innerHTML = '<div class="empty">Nenhuma mensagem encontrada nesta pasta.</div>'; return; }
-    list.innerHTML=state.items.map(item=>{const sender=item.direction==='received'?item.fromEmail:'Para: '+item.toEmail,initial=String(item.clientName||sender||'?').trim().replace(/^"/,'').charAt(0).toUpperCase();return `<button class="email-row ${item.readAt||item.direction==='sent'?'':'unread'} ${!state.selected?.legacyClientEmail&&state.selected?.id===item.id?'active':''}" data-id="${item.id}"><span class="mail-avatar" aria-hidden="true">${escape(initial)}</span><span class="mail-row-content"><span class="mail-row-top"><span class="who" title="${escape(sender)}">${escape(sender)}</span><time>${escape(new Date(item.sentAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</time></span><span class="subject">${escape(item.subject)}</span><span class="preview">${escape(item.clientName||item.body)}</span>${topic(item)}</span></button>`;}).join('');
+    list.innerHTML=state.items.map(item=>{const sender=item.direction==='received'?item.fromEmail:'Para: '+item.toEmail,initial=String(item.clientName||sender||'?').trim().replace(/^"/,'').charAt(0).toUpperCase();return `<div class="mail-row-wrap"><button class="email-row ${item.readAt||item.direction==='sent'?'':'unread'} ${!state.selected?.legacyClientEmail&&state.selected?.id===item.id?'active':''}" data-id="${item.id}"><span class="mail-avatar" aria-hidden="true">${escape(initial)}</span><span class="mail-row-content"><span class="mail-row-top"><span class="who" title="${escape(sender)}">${escape(sender)}</span><time>${escape(new Date(item.sentAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}))}</time></span><span class="subject">${escape(item.subject)}</span><span class="preview">${escape(item.clientName||item.body)}</span>${topic(item)}</span></button>${state.folder==='trash'?'':`<button type="button" class="mail-row-delete" data-delete-id="${item.id}" title="Mover para a Lixeira" aria-label="Excluir e-mail: ${escape(item.subject)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>`}</div>`;}).join('');
 
-    list.querySelectorAll('[data-id]').forEach(button => button.onclick = () => openMessage(Number(button.dataset.id)));list.scrollTop=scrollTop;
+    list.querySelectorAll('[data-id]').forEach(button => button.onclick = () => openMessage(Number(button.dataset.id)));list.querySelectorAll('[data-delete-id]').forEach(button=>button.onclick=event=>{event.stopPropagation();const item=state.items.find(row=>row.id===Number(button.dataset.deleteId));if(item)deleteMessage(item,button);});list.scrollTop=scrollTop;
   }
   async function openMessage(id, linked = null) {
     const version=++selectionVersion;
@@ -88,7 +88,7 @@
     if (legacy) {} else if (deleted) $('restore').onclick=async()=>{try{await api('agent.restoreMailboxEmail',{id:item.id},true);notify('Mensagem restaurada.');state.selected=null;await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error')}};
     else {
       $('move').onclick=async()=>{try{const value=$('move-folder').value;await api('agent.moveMailboxEmail',{id:item.id,folderId:value?Number(value):null},true);notify(value?'Mensagem armazenada na pasta.':'Mensagem devolvida à pasta principal.');state.selected=null;await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error')}};
-      $('delete-message').onclick=async event=>{if(!confirm('Mover esta mensagem para a Lixeira?'))return;const button=event.currentTarget;button.disabled=true;try{await api('agent.deleteMailboxEmail',{id:item.id},true);notify('Mensagem movida para a Lixeira.');await removeVisibleMessage(item);}catch(error){notify(error.message,'error');button.disabled=false;}};
+      $('delete-message').onclick=event=>deleteMessage(item,event.currentTarget);
     }
     const messageIndex=state.items.findIndex(row=>row.id===item.id);$('mail-previous').disabled=messageIndex<=0;$('mail-next').disabled=messageIndex<0||messageIndex>=state.items.length-1;$('mail-previous').onclick=()=>openMessage(state.items[messageIndex-1].id);$('mail-next').onclick=()=>openMessage(state.items[messageIndex+1].id);
     const back = $('back'); if (back) back.onclick = () => { $('detail').classList.remove('mobile-open'); $('list').classList.remove('mobile-hidden'); };
@@ -97,6 +97,14 @@
     if(linked)void import('/email-attachment-links.js?v=4').then(({attachmentLinks})=>{if(version===selectionVersion)$('mail-reader-attachments').innerHTML=attachmentLinks(item);}).catch(()=>{if(version===selectionVersion)notify('Não foi possível carregar os controles dos anexos. O conteúdo do e-mail permanece disponível.','error');});
     else void api('agent.mailboxMessage',{id}).then(full=>{if(version===selectionVersion){if(!full)throw Error('Mensagem indisponível.');return openMessage(id,full);}}).catch(()=>{if(version===selectionVersion)notify('O texto salvo está aberto. Não foi possível carregar a formatação e os anexos; selecione a mensagem novamente para tentar.','error');});
     return true;
+  }
+  const deletingMessages=new Set();
+  async function deleteMessage(item,button){
+    if(deletingMessages.has(item.id)||!confirm('Mover esta mensagem para a Lixeira?'))return;
+    deletingMessages.add(item.id);button.disabled=true;
+    try{await api('agent.deleteMailboxEmail',{id:item.id},true);notify('Mensagem movida para a Lixeira.');await removeVisibleMessage(item);}
+    catch(error){notify(error.message,'error');button.disabled=false;}
+    finally{deletingMessages.delete(item.id);}
   }
   async function removeVisibleMessage(item){
     const index=state.items.findIndex(row=>row.id===item.id),current=(state.openingId||state.selected?.id)===item.id;
@@ -122,7 +130,7 @@
       if(version!==loadVersion)return;
       for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(state.lastUnread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
       for (const key of ['returned_payment','exams','extra_information','documents','underwriting']) { const badge=$(`count-${key}`); if (!badge) continue; const value=data.topicCounts?.[key]?.total || 0; badge.textContent=value; badge.hidden=!value; }
-      state.topicCounts=data.topicCounts||{};renderFolderPicker();$('last-update').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});$('last-update').title='Última atualização · atualização automática a cada 5 minutos';
+      state.topicCounts=data.topicCounts||{};renderFolderPicker();$('last-update').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});$('last-update').title='Última atualização · atualização automática a cada 5 minutos';
     } catch (error) { if(version!==loadVersion)return;$('list').innerHTML = `<div class="empty">${escape(error.message)}</div>`; }
   }
   let selectedAttachments=[];
