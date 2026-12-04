@@ -47667,6 +47667,8 @@ var cloudflare_staging_default = {
     ctx.waitUntil(pendingCommunicationProgress(env).catch(()=>console.error('crm_communication_progress_pending')));
     ctx.waitUntil(runApplicationLifecycle(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),send:(owner,mail)=>sendAgentEmail(env,owner,{...mail,automatic:true,platformMail:true,transientAttachments:true}),definitelyNotSent:emailDefinitelyNotSent,alert:details=>sendEmailIfConfigured(env,{to:'info@affinityfc.org',subject:'Affinity Portal · Application processing needs attention',html:'<p>Application #'+Number(details.applicationId)+' · '+escapeAutomationHtml(details.code)+'</p>'})}).catch(()=>console.error('application_lifecycle_pending')));
     if(controller.cron==='* * * * *'){
+      const emailSync=Promise.resolve().then(()=>(init_icloud_email(),icloud_email_exports)).then(module=>module.syncAllIcloudInboxes(env));
+      ctx.waitUntil(emailSync.then(()=>syncPendingFiveRingsCodes(env)).catch(()=>console.error('mailbox_sync_pending')));
       ctx.waitUntil(flushImportantAlerts(env,sendEmail).catch(()=>console.error('system_alert_delivery_pending')));
       ctx.waitUntil(runReferralQueues(env,{decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),bridge:contactBridge,send:(owner,input)=>meetingSendTransport(new URL('/send',env.WHATSAPP_BRIDGE_URL),{method:'POST',headers:{prefer:'respond-async'},body:JSON.stringify(input),fetcher:(url,init)=>contactBridge(env,owner,new URL(url).pathname.slice(1)+new URL(url).search,init.method||'GET',init.body?JSON.parse(init.body):{},{async:init.headers?.prefer==='respond-async'})})}).catch(()=>console.error('referral_queue_pending')));
       ctx.waitUntil(syncAgentTeamReplies(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET)}).catch(()=>console.error('agent_team_replies_pending')).then(()=>runTeamReplyAlerts(env,{encrypt:value=>encryptSmtpPassword(value,env.JWT_SECRET),decrypt:value=>decryptSmtpPassword(value,env.JWT_SECRET),email:mail=>sendEmail(env,{from:'"Affinity Portal" <info@affinityfc.org>',...mail,automatic:true})})).catch(()=>console.error('agent_team_reply_alert_pending')));
@@ -47688,13 +47690,6 @@ var cloudflare_staging_default = {
       ctx.waitUntil(runMessageAutomations(env));
       ctx.waitUntil(runWhatsappAutomations(env));
       ctx.waitUntil(syncAllWhatsappAudit(env));
-      return;
-    }
-    if (controller.cron === "2,7,12,17,22,27,32,37,42,47,52,57 * * * *") {
-      const emailSync = Promise.resolve().then(() => (init_icloud_email(), icloud_email_exports)).then(
-        (module) => module.syncAllIcloudInboxes(env)
-      );
-      ctx.waitUntil(emailSync.then(() => syncPendingFiveRingsCodes(env)));
       return;
     }
     // Calendar sync runs at first daily dashboard access or on manual request.

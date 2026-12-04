@@ -7,3 +7,5 @@ Only received, provider-backed messages in this owner's main inbox are reconcile
 The Graph IMAP compatibility adapter uses a limited date/page search and is explicitly excluded from this complete-inventory algorithm. IMAP snapshots over 10,000 messages, failed commands, missing headers and changing UID sets abort reconciliation without removing messages.
 
 The existing scheduled mailbox sync and manual refresh both run reconciliation. The mailbox refresh removes a selected message that no longer exists in the current folder and opens the next one, without a full page reload.
+
+The existing every-minute cron now runs email synchronization; the previous offset five-minute job no longer runs a second email sync. The mailbox UI refreshes every 60 seconds. Other maintenance schedules retain their existing intervals.
