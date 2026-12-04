@@ -30,7 +30,7 @@ export function validateMaterial(body){
  if(!mimes[ext]||!magic)throw Error('Use PDF, DOCX, XLSX, PPTX, PNG ou JPG com conteúdo válido.');
  return {title,category,description,filename,mime:mimes[ext],size:bytes.length,bytes,data:body.data};
 }
-async function readBody(request){const reader=request.body?.getReader();if(!reader)throw Error('Solicitação vazia.');let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>14100000){await reader.cancel();throw Error('O limite por arquivo é 10 MB.');}chunks.push(value);}return JSON.parse(await new Blob(chunks).text());}
+async function readBody(request,limit=14100000){const reader=request.body?.getReader();if(!reader)throw Error('Solicitação vazia.');let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();throw Error('O limite por arquivo é 10 MB.');}chunks.push(value);}return JSON.parse(await new Blob(chunks).text());}
 export async function materialLibrary(request,env,auth){
  const url=new URL(request.url),path=url.pathname;
  if(!['/agentes/materiais','/admin/materiais','/material-library.html'].includes(path)&&!path.startsWith('/api/materials'))return null;
@@ -40,11 +40,32 @@ export async function materialLibrary(request,env,auth){
  const admin=['admin','both'].includes(account.accountType);
  if(path==='/admin/materiais'&&!admin)return json({error:'Somente Admin.'},403);
  if(['/agentes/materiais','/admin/materiais','/material-library.html'].includes(path))return env.ASSETS.fetch(new Request(new URL('/material-library.html',url),request));
+ if(path==='/api/materials/client-address'&&request.method==='POST'){
+  if(request.headers.get('origin')!==url.origin||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'Origem não autorizada.'},403);
+  if(!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'Envie JSON.'},415);
+  let body;try{body=await readBody(request,4096);}catch{return json({error:'Solicitação inválida.'},400);}
+  if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Solicitação inválida.'},400);
+  if(body.clientId!=null&&(!Number.isSafeInteger(Number(body.clientId))||Number(body.clientId)<=0))return json({error:'Cliente inválido.'},400);
+  const name=String(body.name||'').normalize('NFC').trim(),address=String(body.address||'').normalize('NFC').split(/\r?\n/).map(s=>s.trim().replace(/[ \t]+/g,' ')).filter(Boolean).join('\n'),owner=email.toLowerCase();
+  if(!name||name.length>180||address.length<8||address.length>240||!/[0-9]/.test(address)||!/[A-Za-zÀ-ÿ]/.test(address)||/[\x00-\x08\x0b-\x1f\x7f]/.test(address))return json({error:'Informe nome e endereço completos.'},400);
+  const id=Number(body.clientId);let rows;
+  if(Number.isSafeInteger(id)&&id>0)rows=await env.DB.prepare('SELECT id,name,address FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(id,owner).all();
+  else rows=await env.DB.prepare('SELECT id,name,address FROM crmClients WHERE lower(assignedAdminEmail)=? AND lower(trim(name))=lower(?) LIMIT 2').bind(owner,name).all();
+  const matches=(rows.results||[]).filter(row=>row.name.normalize('NFC').trim().toLowerCase()===name.toLowerCase());
+  if(matches.length>1)return json({error:'Selecione o cliente na busca para salvar o endereço na ficha correta.'},409);
+  if(!matches.length)return json({saved:false,reason:'not_found'});
+  const client=matches[0];if(String(client.address||'').trim())return json({saved:false,reason:'already_has_address'});
+  const result=await env.DB.batch([
+   env.DB.prepare("UPDATE crmClients SET address=?,updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(assignedAdminEmail)=? AND trim(coalesce(address,''))=''").bind(address,client.id,owner),
+   env.DB.prepare("INSERT INTO crmActivities(clientId,type,content,createdBy) SELECT ?,'note',?,? WHERE changes()>0").bind(client.id,'Endereço cadastrado na geração dos documentos da caixa: '+address,owner)
+  ]);
+  return json({saved:Number(result[0]?.meta?.changes??result[0]?.changes)>0,clientId:client.id});
+ }
  if(path==='/api/materials/client'&&request.method==='GET'){
   const clientId=Number(url.searchParams.get('clientId')),applicationId=Number(url.searchParams.get('applicationId')),owner=email.toLowerCase();let row;
-  if(Number.isSafeInteger(clientId)&&clientId>0)row=await env.DB.prepare('SELECT name,address FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(clientId,owner).first();
+  if(Number.isSafeInteger(clientId)&&clientId>0)row=await env.DB.prepare('SELECT id AS clientId,name,address FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(clientId,owner).first();
   else if(Number.isSafeInteger(applicationId)&&applicationId>0)row=await env.DB.prepare("SELECT clientName AS name,trim(coalesce(address,'')||CASE WHEN trim(coalesce(city,''))<>'' THEN ', '||city ELSE '' END||CASE WHEN trim(coalesce(state,''))<>'' THEN ', '||state ELSE '' END||CASE WHEN trim(coalesce(zipCode,''))<>'' THEN ' '||zipCode ELSE '' END) AS address FROM agentApplications WHERE id=? AND lower(agentEmail)=?").bind(applicationId,owner).first();
-  return row?json({name:row.name,address:row.address||''}):json({error:'Cliente não encontrado na sua carteira.'},404);
+  return row?json({name:row.name,address:row.address||'',...(row.clientId?{clientId:row.clientId}:{applicationId})}):json({error:'Cliente não encontrado na sua carteira.'},404);
  }
  if(path==='/api/materials/clients'&&request.method==='GET'){
   const q=String(url.searchParams.get('q')||'').trim().slice(0,100);
@@ -52,7 +73,7 @@ export async function materialLibrary(request,env,auth){
   const pattern='%'+q.replace(/[\\%_]/g,c=>'\\'+c)+'%',owner=email.toLowerCase();
   const clients=await env.DB.prepare("SELECT id,name,email,address FROM crmClients WHERE lower(assignedAdminEmail)=? AND name LIKE ? ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT 8").bind(owner,pattern).all();
   const applications=await env.DB.prepare("SELECT id,clientName AS name,clientEmail AS email,trim(coalesce(address,'')||CASE WHEN trim(coalesce(city,''))<>'' THEN ', '||city ELSE '' END||CASE WHEN trim(coalesce(state,''))<>'' THEN ', '||state ELSE '' END||CASE WHEN trim(coalesce(zipCode,''))<>'' THEN ' '||zipCode ELSE '' END) AS address FROM agentApplications WHERE lower(agentEmail)=? AND clientName LIKE ? ESCAPE '\\' ORDER BY updatedAt DESC,id DESC LIMIT 8").bind(owner,pattern).all();
-  const items=[],seen=new Map();for(const row of [...clients.results,...applications.results]){const key=String(row.name||'').trim().toLowerCase()+'|'+String(row.email||'').trim().toLowerCase(),existing=seen.get(key);if(existing){if(!existing.address)existing.address=row.address||'';continue;}const item={name:String(row.name||''),email:String(row.email||''),address:String(row.address||'')};seen.set(key,item);items.push(item);}
+  const items=[],seen=new Map();for(const row of [...clients.results.map(row=>({...row,clientId:row.id})),...applications.results.map(row=>({...row,applicationId:row.id}))]){const key=String(row.name||'').trim().toLowerCase()+'|'+String(row.email||'').trim().toLowerCase(),existing=seen.get(key);if(existing){if(!existing.address)existing.address=row.address||'';continue;}const item={...(row.clientId?{clientId:row.clientId}:{applicationId:row.applicationId}),name:String(row.name||''),email:String(row.email||''),address:String(row.address||'')};seen.set(key,item);items.push(item);}
   return json({items:items.slice(0,8)});
  }
  if(path==='/api/materials/personalization'&&request.method==='GET'){

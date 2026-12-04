@@ -1,7 +1,15 @@
 (() => {
   const adminMode = location.pathname.startsWith('/admin/');
-  const state = { folder: 'inbox', folderId: null, items: [], selected: null, clients: [], folders: [], replyToId: null, lastUnread: null, audioReady: false };
+  const state = { folder: 'inbox', folderId: null, items: [], selected: null, clients: [], folders: [], replyToId: null, lastUnread: null, audioReady: false, openingId:null, topicCounts:{}, trashCount:0 };
+  let loadVersion=0,selectionVersion=0;
   const $ = id => document.getElementById(id);
+  const portalSize=matchMedia('(min-width:900px)');let portalCollapsed=false;try{portalCollapsed=sessionStorage.getItem('affinity-mail-portal-collapsed')==='true';}catch{}
+  function applyPortalMenu(){const collapsed=portalCollapsed&&portalSize.matches;document.documentElement.classList.toggle('mail-portal-collapsed',collapsed);const button=$('mail-portal-toggle');button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',collapsed?'Abrir menu do portal':'Recolher menu do portal');button.title=button.getAttribute('aria-label');}
+  $('mail-portal-toggle').onclick=()=>{portalCollapsed=!portalCollapsed;try{sessionStorage.setItem('affinity-mail-portal-collapsed',String(portalCollapsed));}catch{}applyPortalMenu();};portalSize.addEventListener('change',applyPortalMenu);applyPortalMenu();
+  const folderRail=matchMedia('(min-width:1200px)');
+  function setFolderRail(open){const workspace=document.querySelector('.mail-workspace');workspace.classList.toggle('mail-folders-open',open);workspace.classList.toggle('mail-folders-collapsed',!open);$('mail-folders-toggle').setAttribute('aria-expanded',String(open));$('mail-folders-toggle').setAttribute('aria-label',open?'Ocultar pastas':'Mostrar pastas');document.querySelector('.mail-folder-backdrop').hidden=!open||folderRail.matches;}
+  $('mail-folders-toggle').onclick=()=>setFolderRail($('mail-folders-toggle').getAttribute('aria-expanded')!=='true');document.querySelector('.mail-folder-backdrop').onclick=()=>setFolderRail(false);folderRail.addEventListener('change',()=>setFolderRail(folderRail.matches));setFolderRail(folderRail.matches);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!folderRail.matches)setFolderRail(false);});
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
   async function api(name, input = {}, mutation = false) {
     const options = { credentials: 'include', headers: {'content-type':'application/json'} };
@@ -30,16 +38,14 @@
   function topic(email) { const value=email.topic || 'general'; return value === 'general' ? '' : `<span class="topic ${escape(value)}">${escape(topicLabels[value] || 'Geral')}</span>`; }
   function folderOptions(selectedId = null) { return '<option value="">Entrada / Enviados</option>' + state.folders.map(folder => `<option value="${folder.id}" ${Number(selectedId)===folder.id?'selected':''}>${escape(folder.name)}</option>`).join(''); }
   function setFolder(folder, folderId = null) {
-    state.folder=folder; state.folderId=folderId; state.selected=null;
+    if(!folderRail.matches)setFolderRail(false);state.folder=folder; state.folderId=folderId; state.selected=null;state.openingId=null;selectionVersion++;
     document.querySelectorAll('[data-folder]').forEach(item=>item.classList.toggle('primary',item.dataset.folder===folder && folder!=='custom'));
     $('folder-select').value=folder==='custom'?`custom:${folderId}`:folder;
     $('detail').innerHTML='<div class="empty">Selecione uma mensagem para ler.</div>'; load();
   }
-  async function loadFolders() {
-    const data=await api('agent.mailboxFolders'); state.folders=data.folders || [];
-    $('folder-select').innerHTML=`<option value="inbox">Entrada</option><option value="sent">Enviados</option>${state.folders.map(folder=>`<option value="custom:${folder.id}">${escape(folder.name)}${folder.total?` (${folder.total})`:''}</option>`).join('')}<option value="trash">Lixeira${data.trash?` (${data.trash})`:''}</option>`;
-    $('folder-select').value=state.folder==='custom'?`custom:${state.folderId}`:state.folder;
-  }
+  const builtinFolders=[['inbox','Entrada'],['sent','Enviados'],['returned_payment','Pagamentos retornados'],['exams','Exames solicitados'],['extra_information','Informações adicionais'],['documents','Documentos e assinaturas'],['underwriting','Análise e status']];
+  function renderFolderPicker(){const count=key=>key==='inbox'?state.lastUnread:state.topicCounts?.[key]?.total;$('folder-select').innerHTML=builtinFolders.map(([key,label])=>'<option value="'+key+'">'+label+(count(key)?' ('+count(key)+')':'')+'</option>').join('')+state.folders.map(folder=>'<option value="custom:'+folder.id+'">'+escape(folder.name)+(folder.total?' ('+folder.total+')':'')+'</option>').join('')+'<option value="trash">Lixeira'+(state.trashCount?' ('+state.trashCount+')':'')+'</option>';$('folder-select').value=state.folder==='custom'?'custom:'+state.folderId:state.folder;const rail=$('mail-folder-nav');rail.replaceChildren();const append=(key,label,total,folderId=null)=>{const button=document.createElement('button');button.type='button';button.className='mail-folder-item';button.setAttribute('aria-current',String(state.folder===key&&(key!=='custom'||Number(state.folderId)===Number(folderId))));const icon=document.createElement('span');icon.className='mail-folder-symbol';icon.setAttribute('aria-hidden','true');icon.textContent=key==='inbox'?'▣':key==='sent'?'↗':key==='trash'?'♲':'▱';const name=document.createElement('span');name.textContent=label;const badge=document.createElement('small');badge.textContent=total?String(total):'';button.append(icon,name,badge);button.onclick=()=>setFolder(key,folderId);rail.append(button);};for(const [key,label]of builtinFolders.slice(0,2))append(key,label,count(key));append('trash','Lixeira',state.trashCount);const heading=document.createElement('p');heading.className='mail-folder-heading';heading.textContent='Categorias';rail.append(heading);for(const [key,label]of builtinFolders.slice(2))append(key,label,count(key));if(state.folders.length){const heading=document.createElement('p');heading.className='mail-folder-heading';heading.textContent='Pastas';rail.append(heading);for(const folder of state.folders)append('custom',folder.name,folder.total,folder.id);}}
+  async function loadFolders(){const data=await api('agent.mailboxFolders');state.folders=data.folders||[];state.trashCount=Number(data.trash)||0;renderFolderPicker();}
   function status(email) {
     if (!email.paymentStatus) return '';
     if (email.actionStatus === 'sent') return '<span class="pill sent">Aviso enviado automaticamente</span>';
@@ -48,50 +54,72 @@
     return '<span class="pill pending">Processando pagamento retornado</span>';
   }
   function renderList() {
-    const list = $('list');
+    const list = $('list'),scrollTop=list.scrollTop;
     if (!state.items.length) { list.innerHTML = '<div class="empty">Nenhuma mensagem encontrada nesta pasta.</div>'; return; }
-    list.innerHTML = state.items.map(item => `<button class="email-row ${item.readAt || item.direction === 'sent' ? '' : 'unread'} ${!state.selected?.legacyClientEmail && state.selected?.id === item.id ? 'active' : ''}" data-id="${item.id}"><div class="who">${item.direction === 'received' ? escape(item.fromEmail) : `Para: ${escape(item.toEmail)}`}</div><div class="subject">${escape(item.subject)}</div><div class="preview">${escape(item.clientName || item.body)}</div>${topic(item)} <time>${escape(date(item.sentAt))}</time></button>`).join('');
-    list.querySelectorAll('[data-id]').forEach(button => button.onclick = () => openMessage(Number(button.dataset.id)));
+    list.innerHTML=state.items.map(item=>{const sender=item.direction==='received'?item.fromEmail:'Para: '+item.toEmail,initial=String(item.clientName||sender||'?').trim().replace(/^"/,'').charAt(0).toUpperCase();return `<button class="email-row ${item.readAt||item.direction==='sent'?'':'unread'} ${!state.selected?.legacyClientEmail&&state.selected?.id===item.id?'active':''}" data-id="${item.id}"><span class="mail-avatar" aria-hidden="true">${escape(initial)}</span><span class="mail-row-content"><span class="mail-row-top"><span class="who" title="${escape(sender)}">${escape(sender)}</span><time>${escape(new Date(item.sentAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</time></span><span class="subject">${escape(item.subject)}</span><span class="preview">${escape(item.clientName||item.body)}</span>${topic(item)}</span></button>`;}).join('');
+
+    list.querySelectorAll('[data-id]').forEach(button => button.onclick = () => openMessage(Number(button.dataset.id)));list.scrollTop=scrollTop;
   }
   async function openMessage(id, linked = null) {
+    const version=++selectionVersion;
     const summary = state.items.find(item => item.id === id);
-    if (!summary && !linked) return;
-    try { state.selected = linked || await api('agent.mailboxMessage', {id}); } catch (error) { notify(error.message,'error'); return; }
+    if (!summary && !linked) return false;state.openingId=id;
+    try { const selected=linked||await api('agent.mailboxMessage',{id});if(version!==selectionVersion)return false;state.selected=selected; } catch(error){if(version===selectionVersion)notify(error.message,'error');return false;}
     if (!state.selected) return;
-    if (state.selected.direction === 'received' && !state.selected.readAt) { await api(state.selected.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead', {id:state.selected.id}, true); state.selected.readAt = new Date().toISOString(); load(false); }
+    if (state.selected.direction === 'received' && !state.selected.readAt) { await api(state.selected.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead', {id:state.selected.id}, true); if(version!==selectionVersion)return false;state.selected.readAt=new Date().toISOString();if(summary)summary.readAt=state.selected.readAt;const unread=Math.max(0,Number(state.lastUnread||0)-1);state.lastUnread=unread;for(const key of ['unread','side-unread','unified-email-badge']){const badge=$(key);if(badge){badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;}} }
     const item = state.selected;
     const {attachmentLinks}=await import('/email-attachment-links.js?v=3');
+    if(version!==selectionVersion)return false;
     const visualBody=item.htmlBody?'<iframe class="email-frame" id="email-frame" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>':`<div class="body">${escape(item.body)}</div>`;
     const deleted=Boolean(item.deletedAt),legacy=!!item.legacyClientEmail;
     const providerEmail=/national\s*life|nationallife|nlgroup|five\s*rings|fiverings|core\s*bridge|corebridge|aig\.com/i.test(`${item.fromEmail||''} ${item.subject||''}`);
-    $('detail').innerHTML = `<button class="back" id="back">← Voltar</button><div class="eyebrow">${item.direction === 'received' ? 'Recebido' : 'Enviado'}</div><h2>${escape(item.subject)}</h2><div class="meta"><span class="pill">De: ${escape(item.fromEmail)}</span><span class="pill">Para: ${escape(item.toEmail)}</span>${item.clientName ? `<span class="pill">Cliente: ${escape(item.clientName)}</span>` : ''}${item.policyNumber ? `<span class="pill">Apólice: ${escape(item.policyNumber)}</span>` : ''}${item.folderName?`<span class="pill">Pasta: ${escape(item.folderName)}</span>`:''}${topic(item)}${status(item)}</div>${item.actionDetail ? `<p class="muted"><strong>Ação do sistema:</strong> ${escape(item.actionDetail)}</p>` : ''}<p class="muted">${escape(date(item.sentAt))}</p>${visualBody}${attachmentLinks(item)}<div class="actions"><button class="primary" id="reply">Responder</button>${!legacy&&!deleted&&item.direction==='received'&&providerEmail?'<button class="primary" id="complete-message">✓ Pronto</button>':''}${legacy?'':deleted?'<button id="restore">Restaurar</button>':`<select id="move-folder">${folderOptions(item.folderId)}</select><button id="move">Mover</button><button class="danger" id="delete-message">Excluir</button>`}</div>`;
+    const actions=`<button class="primary" id="reply" title="Responder" aria-label="Responder">↶ <span>Responder</span></button>${!legacy&&!deleted&&item.direction==='received'&&providerEmail?'<button class="primary" id="complete-message">✓ Pronto</button>':''}${legacy?'':deleted?'<button id="restore">Restaurar</button>':`<button class="danger" id="delete-message" title="Excluir" aria-label="Excluir e-mail">♲ <span>Excluir</span></button><details class="mail-organize"><summary>Organizar</summary><div><label for="move-folder">Mover para</label><select id="move-folder">${folderOptions(item.folderId)}</select><button id="move">Mover</button></div></details>`}`;
+    $('detail').innerHTML=`<div class="mail-reader-scroll"><header class="mail-reader-header"><div class="mail-subject-row"><button class="back" id="back">← Lista</button><h2 title="${escape(item.subject)}">${escape(item.subject)}</h2></div><details class="mail-envelope"><summary><span class="mail-sender">${item.direction==='received'?escape(item.fromEmail):'Para: '+escape(item.toEmail)}</span><time>${escape(date(item.sentAt))}</time><span class="mail-envelope-label">Detalhes</span></summary><div class="mail-envelope-content"><p><strong>Assunto:</strong> ${escape(item.subject)}</p><p><strong>De:</strong> ${escape(item.fromEmail)}</p><p><strong>Para:</strong> ${escape(item.toEmail)}</p>${item.clientName?'<p><strong>Cliente:</strong> '+escape(item.clientName)+'</p>':''}${item.policyNumber?'<p><strong>Apólice:</strong> '+escape(item.policyNumber)+'</p>':''}${item.folderName?'<p><strong>Pasta:</strong> '+escape(item.folderName)+'</p>':''}${topic(item)}${status(item)}${item.actionDetail?'<p><strong>Ação do sistema:</strong> '+escape(item.actionDetail)+'</p>':''}</div></details></header><div class="mail-message-content">${visualBody}${attachmentLinks(item)}</div></div><div class="actions mail-reader-actions">${actions}<div class="mail-message-navigation"><button id="mail-previous" type="button" aria-label="Mensagem anterior" title="Mensagem anterior">‹</button><button id="mail-next" type="button" aria-label="Próxima mensagem" title="Próxima mensagem">›</button></div></div>`;
+
+    $('detail').prepend($('detail').querySelector('.mail-reader-actions'));
     if (item.htmlBody) { const frame=$('email-frame'); const doc=document.createElement('template');doc.innerHTML=item.htmlBody;
       doc.content.querySelectorAll('script,meta,base,link,iframe,object,embed,form,input,button,textarea,select,svg,math').forEach(el=>el.remove());
       doc.content.querySelectorAll('*').forEach(el=>{for(const attr of [...el.attributes])if(/^on/i.test(attr.name)||['srcdoc','formaction','action'].includes(attr.name))el.removeAttribute(attr.name);});
       doc.content.querySelectorAll('a').forEach(el=>{const href=el.getAttribute('href')||'';if(!/^(https?:|mailto:|tel:|#)/i.test(href))el.removeAttribute('href');el.setAttribute('target','_blank');el.setAttribute('rel','noopener noreferrer');});
       frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width"><style>body{font-family:Arial,sans-serif;color:#111;background:#fff;padding:14px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>${doc.innerHTML}`;
-      const notice=document.createElement('p');notice.className='muted';notice.textContent='Imagens externas bloqueadas para proteger sua privacidade.';frame.before(notice); }
+      const notice=document.createElement('p');notice.className='mail-privacy-note';notice.textContent='Imagens externas bloqueadas para proteger sua privacidade.';frame.before(notice); }
     $('reply').onclick = () => compose(item);
     if ($('complete-message')) $('complete-message').onclick=async()=>{const button=$('complete-message');button.disabled=true;button.textContent='Arquivando…';try{const result=await api('agent.completeMailboxEmail',{id:item.id},true);notify(`Concluído e movido para ${result.folderName}.`);state.selected=null;$('detail').innerHTML='<div class="empty">Selecione uma mensagem para ler.</div>';await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error');button.disabled=false;button.textContent='✓ Pronto'}};
     if (legacy) {} else if (deleted) $('restore').onclick=async()=>{try{await api('agent.restoreMailboxEmail',{id:item.id},true);notify('Mensagem restaurada.');state.selected=null;await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error')}};
     else {
       $('move').onclick=async()=>{try{const value=$('move-folder').value;await api('agent.moveMailboxEmail',{id:item.id,folderId:value?Number(value):null},true);notify(value?'Mensagem armazenada na pasta.':'Mensagem devolvida à pasta principal.');state.selected=null;await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error')}};
-      $('delete-message').onclick=async()=>{if(!confirm('Mover esta mensagem para a Lixeira?'))return;try{await api('agent.deleteMailboxEmail',{id:item.id},true);notify('Mensagem movida para a Lixeira.');state.selected=null;$('detail').innerHTML='<div class="empty">Selecione uma mensagem para ler.</div>';await Promise.all([load(),loadFolders()]);}catch(error){notify(error.message,'error')}};
+      $('delete-message').onclick=async event=>{if(!confirm('Mover esta mensagem para a Lixeira?'))return;const button=event.currentTarget;button.disabled=true;try{await api('agent.deleteMailboxEmail',{id:item.id},true);notify('Mensagem movida para a Lixeira.');await removeVisibleMessage(item);}catch(error){notify(error.message,'error');button.disabled=false;}};
     }
+    const messageIndex=state.items.findIndex(row=>row.id===item.id);$('mail-previous').disabled=messageIndex<=0;$('mail-next').disabled=messageIndex<0||messageIndex>=state.items.length-1;$('mail-previous').onclick=()=>openMessage(state.items[messageIndex-1].id);$('mail-next').onclick=()=>openMessage(state.items[messageIndex+1].id);
     const back = $('back'); if (back) back.onclick = () => { $('detail').classList.remove('mobile-open'); $('list').classList.remove('mobile-hidden'); };
-    $('detail').classList.add('mobile-open'); $('list').classList.add('mobile-hidden'); renderList();
+    $('detail').classList.add('mobile-open'); $('list').classList.add('mobile-hidden'); renderList();return true;
+  }
+  async function removeVisibleMessage(item){
+    const index=state.items.findIndex(row=>row.id===item.id),current=(state.openingId||state.selected?.id)===item.id;
+    loadVersion++;state.items=state.items.filter(row=>row.id!==item.id);const next=state.items[index]||state.items[index-1]||state.items[0];
+    const listTop=$('list').scrollTop;renderList();$('list').scrollTop=listTop;
+    void loadFolders().catch(()=>{});
+    if(!current)return;
+    selectionVersion++;state.selected=null;state.openingId=null;
+    const url=new URL(location.href);if(url.searchParams.has('messageId')||url.searchParams.has('clientEmailId')){url.searchParams.delete('clientEmailId');if(next)url.searchParams.set('messageId',next.id);else url.searchParams.delete('messageId');history.replaceState(history.state,'',url);}
+    if(next&&await openMessage(next.id))return;
+    $('detail').innerHTML='<div class="empty">'+(next?'Mensagem excluída. Não foi possível abrir o próximo e-mail; selecione uma mensagem na lista.':'Nenhuma mensagem restante nesta pasta.')+'</div>';
+    $('detail').classList.remove('mobile-open');$('list').classList.remove('mobile-hidden');
   }
   async function load(showLoading = true) {
+    const version=++loadVersion;
     if (showLoading) $('list').innerHTML = '<div class="empty">Carregando mensagens…</div>';
     try {
       const data = await api('agent.mailbox', {folder: state.folder, folderId: state.folderId, search: $('search').value});
+      if(version!==loadVersion)return;
+      const unreadBefore=Number(data.unread||0);if(state.lastUnread!==null&&unreadBefore>state.lastUnread)playNewEmailSound();state.lastUnread=unreadBefore;
       state.items = data.items || []; renderList();
       if (!state.selected && state.items.length && !new URLSearchParams(location.search).has('messageId') && !new URLSearchParams(location.search).has('clientEmailId')) await openMessage(state.items[0].id);
-      const unread=Number(data.unread||0);if(state.lastUnread!==null&&unread>state.lastUnread)playNewEmailSound();state.lastUnread=unread;
-      for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(data.unread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
+      if(version!==loadVersion)return;
+      for (const id of ['unread','side-unread','unified-email-badge']) { const badge=$(id); if (!badge) continue; const value=Number(state.lastUnread||0); badge.textContent=value>99?'99+':String(value); badge.hidden=!value; }
       for (const key of ['returned_payment','exams','extra_information','documents','underwriting']) { const badge=$(`count-${key}`); if (!badge) continue; const value=data.topicCounts?.[key]?.total || 0; badge.textContent=value; badge.hidden=!value; }
-      $('last-update').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · atualização automática a cada 5 minutos`;
-    } catch (error) { $('list').innerHTML = `<div class="empty">${escape(error.message)}</div>`; }
+      state.topicCounts=data.topicCounts||{};renderFolderPicker();$('last-update').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});$('last-update').title='Última atualização · atualização automática a cada 5 minutos';
+    } catch (error) { if(version!==loadVersion)return;$('list').innerHTML = `<div class="empty">${escape(error.message)}</div>`; }
   }
   let selectedAttachments=[];
   function renderAttachments(){const list=$('attachment-list');list.replaceChildren();selectedAttachments.forEach((file,index)=>{const li=document.createElement('li');li.textContent=file.name+' ('+(file.size/1024).toFixed(0)+' KB) ';const remove=document.createElement('button');remove.type='button';remove.textContent='Remover';remove.onclick=()=>{selectedAttachments.splice(index,1);renderAttachments()};li.append(remove);list.append(li)});}
@@ -103,7 +131,7 @@
   async function init() {
     try {
       const me = await api('auth.me'); const allowed=adminMode?['admin','both'].includes(me?.accountType):['agent','both'].includes(me?.accountType); if (!me || !allowed) { location.href=adminMode?'/admin/login':'/agentes/login'; return; }
-      if(adminMode){document.title='E-mail | Administração';const side=document.querySelector('aside.side');if(side)side.innerHTML='<div class="brand">Affinity Financial<small>Administração</small></div><nav class="nav"><a href="/admin/dashboard">Início</a><a href="/admin/usuarios">Usuários</a><a href="/candidaturas.html?portal=admin">Candidaturas</a><a class="active" href="/admin/email">E-mail <span id="side-unread" class="badge" hidden></span></a><a href="/admin/smtp-config">Configurar e-mail</a><a href="/">Site principal</a></nav>';const mobile=document.querySelector('.mobile-head a');if(mobile){mobile.href='/admin/dashboard';mobile.textContent='← Administração'}const folderLink=document.querySelector('.folder-picker a');if(folderLink){folderLink.href='/admin/smtp-config';folderLink.textContent='Configurar esta conta de e-mail'}}
+      if(adminMode){document.title='E-mail | Administração';const side=document.querySelector('aside.side');if(side)side.innerHTML='<div class="brand">Affinity Financial<small>Administração</small></div><nav class="nav"><a href="/admin/dashboard">Início</a><a href="/admin/usuarios">Usuários</a><a href="/candidaturas.html?portal=admin">Candidaturas</a><a class="active" href="/admin/email">E-mail <span id="side-unread" class="badge" hidden></span></a><a href="/admin/smtp-config">Configurar e-mail</a><a href="/">Site principal</a></nav>';const mobile=document.querySelector('.mobile-head a');if(mobile){mobile.href='/admin/dashboard';mobile.textContent='← Administração'}const folderLink=document.querySelector('.folder-picker a');if(folderLink){folderLink.href='/admin/smtp-config';folderLink.textContent='⚙';folderLink.title='Configurações de e-mail';folderLink.setAttribute('aria-label','Configurações de e-mail')}}
       $('account-label').textContent = `${me.name || (adminMode?'Administrador':'Agente')} · ${me.email}`;
       state.clients = await api('agent.mailboxClients'); $('client').innerHTML = '<option value="">Sem vínculo com cliente</option>' + state.clients.map(client => `<option value="${client.id}">${escape(client.name)} — ${escape(client.email)}</option>`).join('');
       await loadFolders();
@@ -117,9 +145,9 @@
   document.querySelectorAll('[data-folder]').forEach(button => button.onclick = () => setFolder(button.dataset.folder));
   $('folder-select').onchange=()=>{const value=$('folder-select').value;if(value.startsWith('custom:'))setFolder('custom',Number(value.split(':')[1]));else setFolder(value)};
   let searchTimer; $('search').oninput = () => { clearTimeout(searchTimer); searchTimer=setTimeout(load,350); };
-  $('sync').onclick = async () => { const button=$('sync'); button.disabled=true; button.textContent='Verificando…'; try { const result=await api('agent.syncInbox',{},true); notify(`${result.imported || 0} mensagem(ns) verificada(s).`); await load(); } catch(error){notify(error.message,'error')} finally{button.disabled=false;button.textContent='↻ Verificar e-mails agora'} };
+  $('sync').onclick = async () => { const button=$('sync'); button.disabled=true; button.textContent='…'; try { const result=await api('agent.syncInbox',{},true); notify(`${result.imported || 0} mensagem(ns) verificada(s).`); await load(); } catch(error){notify(error.message,'error')} finally{button.disabled=false;button.textContent='↻'} };
   $('compose').onclick = () => compose(); $('cancel').onclick = () => $('modal').classList.remove('open'); $('client').onchange = () => { const client=state.clients.find(item=>item.id===Number($('client').value)); $('to').value=client?.email||''; };
   $('to').oninput=()=>{const client=state.clients.find(item=>item.id===Number($('client').value));if(client&&String(client.email||'').toLowerCase()!==$('to').value.trim().toLowerCase())$('client').value='';};
-  $('form').onsubmit = async event => { event.preventDefault(); const send=$('send'); send.disabled=true; send.textContent='Enviando…'; try { const attachments=await Promise.all(selectedAttachments.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({filename:file.name,content:String(reader.result).split(',')[1]});reader.onerror=()=>reject(Error('Não foi possível ler '+file.name));reader.readAsDataURL(file);}))); await api('agent.sendMailboxEmail',{attachments,replyToId:state.replyToId||undefined,clientId:state.replyToId?undefined:Number($('client').value)||undefined,to:$('to').value.trim(),subject:$('subject').value,body:$('message').value},true); $('modal').classList.remove('open'); notify('E-mail enviado e registrado no portal.'); state.folder='sent'; document.querySelectorAll('[data-folder]').forEach(item=>item.classList.toggle('primary',item.dataset.folder==='sent')); await load(); } catch(error){notify(error.message,'error')} finally{send.disabled=false;send.textContent='Enviar'} };
+  $('form').onsubmit = async event => { event.preventDefault(); const send=$('send'); send.disabled=true; send.textContent='Enviando…'; try { const attachments=await Promise.all(selectedAttachments.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({filename:file.name,content:String(reader.result).split(',')[1]});reader.onerror=()=>reject(Error('Não foi possível ler '+file.name));reader.readAsDataURL(file);}))); await api('agent.sendMailboxEmail',{attachments,replyToId:state.replyToId||undefined,clientId:state.replyToId?undefined:Number($('client').value)||undefined,to:$('to').value.trim(),subject:$('subject').value,body:$('message').value},true); $('modal').classList.remove('open'); notify('E-mail enviado e registrado no portal.'); state.folder='sent';state.selected=null;state.openingId=null;selectionVersion++; document.querySelectorAll('[data-folder]').forEach(item=>item.classList.toggle('primary',item.dataset.folder==='sent')); await load(); } catch(error){notify(error.message,'error')} finally{send.disabled=false;send.textContent='Enviar'} };
   init();
 })();

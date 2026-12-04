@@ -18,6 +18,25 @@ test('print client suggestions isolate owners, combine saved addresses and treat
  await env.DB.prepare("INSERT INTO agentApplications VALUES(3,'Maria Silva','m@example.test','100 Main St','Boston','MA','02101','user@example.test','2026-12-01'),(4,'Maria Oculta','hidden@example.test','Hidden','Boston','MA','02101','other@example.test','2026-12-01')").run();
  const search=async q=>(await materialLibrary(request('/api/materials/clients?q='+encodeURIComponent(q)),env,auth('agent'))).json();
  assert.equal((await materialLibrary(request('/api/materials/clients?q=Ma'),env,{email:async()=>null})).status,401);
- assert.deepEqual(await search('M'),{items:[]});assert.deepEqual(await search('Ma'),{items:[{name:'Maria Silva',email:'m@example.test',address:'100 Main St, Boston, MA 02101'}]});
+ assert.deepEqual(await search('M'),{items:[]});assert.deepEqual(await search('Ma'),{items:[{clientId:1,name:'Maria Silva',email:'m@example.test',address:'100 Main St, Boston, MA 02101'}]});
  for(const q of ["%' OR 1=1 --",'%','__'])assert.deepEqual(await search(q),{items:[]});
+});
+
+test('box documents fill only missing owned client addresses and record the change once',async()=>{
+ const env={DB:db()};
+ await env.DB.prepare('CREATE TABLE crmClients(id INTEGER PRIMARY KEY,name TEXT,address TEXT,assignedAdminEmail TEXT,updatedAt TEXT)').run();
+ await env.DB.prepare('CREATE TABLE crmActivities(clientId INTEGER,type TEXT,content TEXT,createdBy TEXT)').run();
+ await env.DB.prepare("INSERT INTO crmClients VALUES(62,'Regiane Coelho da Silva',NULL,'user@example.test',NULL),(63,'Outra Pessoa',NULL,'other@example.test',NULL),(64,'Duplicada',NULL,'user@example.test',NULL),(65,'Duplicada',NULL,'user@example.test',NULL)").run();
+ const save=body=>materialLibrary(request('/api/materials/client-address','POST',body),env,auth('agent'));
+ const address='123 Example St, Boston MA 02110';
+ assert.equal((await save({clientId:63,name:'Outra Pessoa',address})).status,200);
+ assert.equal((await env.DB.prepare('SELECT address FROM crmClients WHERE id=63').first()).address,null);
+ assert.equal((await save({name:'Duplicada',address})).status,409);
+ assert.equal((await save({clientId:62,name:'Wrong person',address})).status,200);
+ assert.equal((await save({clientId:62,name:'Regiane Coelho da Silva',address:'x'})).status,400);
+ assert.deepEqual(await(await save({clientId:62,name:'Regiane Coelho da Silva',address})).json(),{saved:true,clientId:62});
+ assert.equal((await(await save({name:'Regiane Coelho da Silva',address:'999 Different St, Boston MA 02110'})).json()).reason,'already_has_address');
+ assert.equal((await env.DB.prepare('SELECT address FROM crmClients WHERE id=62').first()).address,address);
+ assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM crmActivities').first()).n,1);
+ assert.equal((await materialLibrary(new Request('https://www.affinityfc.org/api/materials/client-address',{method:'POST',headers:{origin:'https://evil.test','content-type':'application/json'},body:JSON.stringify({clientId:62,address})}),env,auth('agent'))).status,403);
 });
