@@ -52,3 +52,19 @@ test('retiring the legacy edge stylesheet restores the actual blank-reader failu
   assert.deepEqual(f.errors,[]);
  }finally{await f.browser.close();}
 });
+
+test('row trash buttons delete without opening another message and use US dates and AM/PM',async()=>{
+ const f=await fixture();try{
+  assert.match(await f.page.$eval('.mail-envelope time',n=>n.textContent),/^12\/04\/2026, \d{1,2}:\d{2} [AP]M$/);
+  assert.match(await f.page.$eval('.mail-row-top time',n=>n.textContent),/^\d{1,2}:\d{2} [AP]M$/);
+  const loads=f.calls.filter(x=>x.method==='agent.mailbox').length;
+  await f.page.click('[data-delete-id="3"]');await f.page.waitForFunction(()=>!document.querySelector('.email-row[data-id="3"]'));
+  assert.equal(await f.page.$eval('.mail-reader-header h2',n=>n.textContent),'Mensagem 1');
+  assert.equal(f.calls.filter(x=>x.method==='agent.mailboxMessage'&&x.input.id===3).length,0);
+  await f.page.click('[data-delete-id="1"]');await f.page.waitForFunction(()=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem 2');
+  assert.equal(f.calls.filter(x=>x.method==='agent.mailbox').length,loads);assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
+test('failed row deletion preserves both the message and the row action',async()=>{
+ const f=await fixture({fail:true});try{await f.page.click('[data-delete-id="2"]');await f.page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Falha simulada'));assert.equal(await f.page.$eval('[data-delete-id="2"]',n=>n.disabled),false);assert.equal(await f.page.$eval('.mail-reader-header h2',n=>n.textContent),'Mensagem 1');assert.equal(await f.page.$$('.email-row').then(x=>x.length),3);}finally{await f.browser.close();}
+});
