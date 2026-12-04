@@ -5,7 +5,8 @@
   if(!path.startsWith("/agentes/")&&!path.startsWith("/agent-")&&!(path==="/candidaturas.html"&&query.get("portal")==="agent"))return;
   if(["/agentes/login","/agentes/registrar"].includes(path))return;
   if(!document.querySelector('link[href^="/agent-theme.css"]')){const theme=document.createElement('link');theme.rel='stylesheet';theme.href='/agent-theme.css?v=11';document.head.append(theme);}
-  if(!document.querySelector('link[href^="/portal-mobile.css"]')){const mobile=document.createElement('link');mobile.rel='stylesheet';mobile.href='/portal-mobile.css?v=1';document.head.append(mobile);const behavior=document.createElement('script');behavior.src='/portal-mobile.js?v=1';behavior.defer=true;document.head.append(behavior);}
+  if(!document.querySelector('link[href^="/portal-mobile.css"]')){const mobile=document.createElement('link');mobile.rel='stylesheet';mobile.href='/portal-mobile.css?v=2';document.head.append(mobile);const behavior=document.createElement('script');behavior.src='/portal-mobile.js?v=1';behavior.defer=true;document.head.append(behavior);}
+  if(!document.querySelector('script[src^="/portal-device.js"]')){const device=document.createElement('script');device.src='/portal-device.js?v=1';device.defer=true;document.head.append(device);}
   const contrast=document.createElement('link');contrast.rel='stylesheet';contrast.href='/agent-number-contrast.css?v=1';document.head.appendChild(contrast);
   const fiveDialog=document.createElement('script');fiveDialog.src='/five-rings-connect-dialog.js?v=5';fiveDialog.defer=true;document.head.append(fiveDialog);
   const five=document.createElement('script');five.src='/five-rings-onboarding.js?v=5';five.defer=true;document.head.appendChild(five);

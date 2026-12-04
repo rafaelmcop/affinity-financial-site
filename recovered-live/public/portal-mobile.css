@@ -58,3 +58,6 @@
  html[data-agent-theme] [data-affinity-messenger] .im-panel{top:calc(var(--portal-mobile-visual-top,0px) + 8px)!important;bottom:auto!important;height:calc(var(--portal-mobile-visual-height,100dvh) - 16px - env(safe-area-inset-bottom,0px))!important;max-height:calc(var(--portal-mobile-visual-height,100dvh) - 16px - env(safe-area-inset-bottom,0px))!important}
  html.portal-keyboard-open body::after{display:none}html.portal-keyboard-open :is(#portal-ai-toolbar,#portal-notifications,[data-affinity-messenger] .im-launch){visibility:hidden}
 }
+/* A wide tablet or a touch laptop keeps the wide layout but gets touch-sized controls. */
+html[data-device-type=tablet] :is(input,select,textarea),html[data-device-input=touch] :is(input,select,textarea),html[data-device-input=hybrid] :is(input,select,textarea){font-size:16px!important}
+html:is([data-device-type=tablet],[data-device-input=touch],[data-device-input=hybrid]) :is(button,.button,select,input:not([type=checkbox]):not([type=radio]):not([type=range])){min-height:44px;touch-action:manipulation}
