@@ -1,3 +1,4 @@
+import {routingSettings,saveRouting,relayConfiguredMail} from './assistant-mail-routing.js';
 import {blockedAutomationRecipient,customerEmail,assertAutomationRecipients} from './recipient-domain-policy.js';
 import {runtimeFailureCode} from './runtime-failure-code.js';
 import {isApplicationPdfCopy,queueApplicationPdfArchive,flushApplicationPdfArchive} from './application-mail-archive.js';
@@ -39321,6 +39322,7 @@ async function syncIcloudInbox(env, agentEmail) {
       const paymentKind = classifyPaymentNotice(String(parsed.subject || ""), body);
       await relayPaymentMail(env,owner,{...parsed,externalId});
       const topic = bounce?"delivery":classifyMailboxTopic(String(parsed.subject || ""), body);
+      if(!accessCodeProvider(parsed)&&!isFiveRingsDiscussion(parsed))await relayConfiguredMail(env,owner,{...parsed,externalId,topic});
       await env.DB.prepare(
         "INSERT OR IGNORE INTO agentMailboxEmails (agentEmail,clientId,externalId,imapUid,direction,fromEmail,toEmail,subject,body,htmlBody,sentAt,paymentStatus,actionStatus,actionDetail,topic) VALUES (?,?,?,?, 'received',?,?,?,?,?,?,?,?,?,?)"
       ).bind(
@@ -43556,6 +43558,7 @@ Detalhes: ${details}` : ""}`;
   if(!globalTestimonialsAllowed(name,accountType))return trpcError("Acesso restrito ao administrador", "FORBIDDEN",403);
   const adminMailboxProcedures = /* @__PURE__ */ new Set([
     "agent.listEmailReviews","agent.getEmailReview","agent.sendEmailReview","agent.deleteEmailReview",
+    "agent.getMailRouting","agent.saveMailRouting",
     "agent.mailbox",
     "agent.mailboxMessage",
     "agent.mailboxFolders",
@@ -44540,6 +44543,12 @@ Detalhes: ${details}` : ""}`;
       ).bind(clientId, `E-mail enviado: ${subject}`, adminEmail.toLowerCase())
     ]);
     return trpcResult({ success: true });
+  }
+  if(name==='agent.getMailRouting'||name==='agent.saveMailRouting'){
+    if(delegation||!adminAccess.account?.isActive||adminAccess.account.status!=='approved')return trpcError('Somente o agente pode configurar o encaminhamento.','FORBIDDEN',403);
+    if(name==='agent.getMailRouting')return trpcResult(await routingSettings(env,adminEmail));
+    if(request.method!=='POST')return trpcError('Use POST.','METHOD_NOT_SUPPORTED',405);
+    try{const result=await saveRouting(env,adminEmail,input.config);await env.DB.prepare('INSERT INTO portalAuditLogs(actorEmail,action,entityType) VALUES(?,?,?)').bind(adminEmail.toLowerCase(),'Alterou encaminhamento para assistentes','assistantMailRouting').run();return trpcResult(result);}catch(error){if(error.status===400)return trpcError(error.message,'BAD_REQUEST',400);throw error;}
   }
   if (name === "agent.mailbox") {
     const owner = adminEmail.toLowerCase();
