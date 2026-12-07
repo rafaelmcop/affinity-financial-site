@@ -53,9 +53,16 @@
     if (email.actionStatus === 'failed') return '<span class="pill failed">Falha no envio</span>';
     return '<span class="pill pending">Processando pagamento retornado</span>';
   }
+  let renderedItems=null;
   function renderList() {
     const list = $('list'),scrollTop=list.scrollTop;
     if (!state.items.length) { list.innerHTML = '<div class="empty">Nenhuma mensagem encontrada nesta pasta.</div>'; return; }
+    // Formatting/read receipts change selection flags, not the list's content.
+    // Keep the same buttons so a pointer gesture cannot lose its target mid-click.
+    if(renderedItems===state.items&&list.querySelectorAll('.email-row[data-id]').length===state.items.length){
+      list.querySelectorAll('.email-row[data-id]').forEach(button=>{const item=state.items.find(row=>row.id===Number(button.dataset.id));button.classList.toggle('active',!state.selected?.legacyClientEmail&&state.selected?.id===item.id);button.classList.toggle('unread',!item.readAt&&item.direction!=='sent');});return;
+    }
+    renderedItems=state.items;
     list.innerHTML=state.items.map(item=>{const sender=item.direction==='received'?item.fromEmail:'Para: '+item.toEmail,initial=String(item.clientName||sender||'?').trim().replace(/^"/,'').charAt(0).toUpperCase();return `<div class="mail-row-wrap"><button class="email-row ${item.readAt||item.direction==='sent'?'':'unread'} ${!state.selected?.legacyClientEmail&&state.selected?.id===item.id?'active':''}" data-id="${item.id}"><span class="mail-avatar" aria-hidden="true">${escape(initial)}</span><span class="mail-row-content"><span class="mail-row-top"><span class="who" title="${escape(sender)}">${escape(sender)}</span><time>${escape(new Date(item.sentAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}))}</time></span><span class="subject">${escape(item.subject)}</span><span class="preview">${escape(item.clientName||item.body)}</span>${topic(item)}</span></button>${state.folder==='trash'?'':`<button type="button" class="mail-row-delete" data-delete-id="${item.id}" title="Mover para a Lixeira" aria-label="Excluir e-mail: ${escape(item.subject)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>`}</div>`;}).join('');
 
     list.querySelectorAll('[data-id]').forEach(button => button.onclick = () => openMessage(Number(button.dataset.id)));list.querySelectorAll('[data-delete-id]').forEach(button=>button.onclick=event=>{event.stopPropagation();const item=state.items.find(row=>row.id===Number(button.dataset.deleteId));if(item)deleteMessage(item,button);});list.scrollTop=scrollTop;

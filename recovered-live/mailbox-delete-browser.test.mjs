@@ -34,9 +34,9 @@ test('the saved email text opens even if the details endpoint fails',async()=>{
 
 test('late formatting preserves the same reply and delete controls',async()=>{
  const f=await fixture({detailsDelay:500,unread:true});try{
-  const button=await f.page.$('#delete-message');assert.match(await f.page.$eval('.mail-message-content',n=>n.textContent),/Conteúdo de demonstração 1/);
+  const button=await f.page.$('#delete-message'),row=await f.page.$('.email-row[data-id="1"]');assert.match(await f.page.$eval('.mail-message-content',n=>n.textContent),/Conteúdo de demonstração 1/);
   await f.page.waitForSelector('.email-row[data-id="1"]:not(.unread)');
-  assert(await button.evaluate(n=>n.isConnected&&n===document.getElementById('delete-message')));
+  assert(await button.evaluate(n=>n.isConnected&&n===document.getElementById('delete-message')));assert(await row.evaluate(n=>n.isConnected&&n===document.querySelector('.email-row[data-id="1"]')));
   await f.page.locator('#delete-message').click();await f.page.waitForFunction(()=>document.querySelector('.mail-reader-header h2')?.textContent==='Mensagem 2');assert.deepEqual(f.errors,[]);
  }finally{await f.browser.close();}
 });
