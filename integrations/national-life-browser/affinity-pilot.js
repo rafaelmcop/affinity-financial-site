@@ -26,6 +26,7 @@
   const start = card.querySelector('#nlg-pilot-start');
   const progress = card.querySelector('#nlg-pilot-progress');
   const details = card.querySelector('#nlg-pilot-issues');
+  if(!start||!progress||!details)return;
   const list = details.querySelector('ul');
   let rendered = 0;
   async function refresh() {
@@ -54,7 +55,11 @@
     start.disabled = true;
     progress.textContent = 'Iniciando conferência…';
     try {
-      const response = await chrome.runtime.sendMessage({type:'nlg-start'});
+      const identity=await fetch('/api/agent/nlg-pilot?background=1',{credentials:'same-origin',cache:'no-store'});
+      const current=identity.ok?await identity.json():null;
+      if(!current?.allowed||!current.owner)throw Error('National Life não está liberada para esta conta.');
+      portalOwner=current.owner;
+      const response = await chrome.runtime.sendMessage({type:'nlg-start',owner:portalOwner});
       if (!response?.ok) throw Error(response?.error || 'Não foi possível iniciar.');
       await refresh();
     } catch (error) {

@@ -8,6 +8,7 @@ const listPath = '/agent/book-of-business/inforce-book/all-clients/all-clients-a
 const origins = ['https://www.affinityfc.org', 'https://portal.affinityfc.org', 'https://affinityfc.org'];
 
 async function runOn(tab, func, ...args) {
+  if(func===affinityRequest&&typeof carrierPortalNlgRequest==='function')return carrierPortalNlgRequest(tab,args[0],args[1],args[2]||job?.owner);
   let timer;
   try {
     const [reply] = await Promise.race([
@@ -221,21 +222,34 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(tab, predicate, label) {
   for (let attempt = 0; attempt < 18; attempt++) {
     const current = await chrome.tabs.get(tab.id);
+    if(current.status==='complete'&&!job.surface.authenticated(current)){await job.surface.login(tab);continue;}
     if (current.status === 'complete' && current.url?.startsWith(base + '/agent/')) {
       const snapshot = await runOn(tab, readPage, listPath, 'snapshot');
       if (snapshot && predicate(snapshot)) return snapshot;
+      if(!snapshot&&await runOn(tab,nationalLifeLoginRequired)){await job.surface.login(tab);continue;}
     }
     await pause(600);
   }
   throw Error(label);
 }
 
-function nationalLifeWritingNumber() {
+function nationalLifeLoginRequired(){
+ if(location.origin!=='https://www.nationallife.com')return true;
+ return Boolean(document.querySelector('input[type="password"],form[action*="login"],form[action*="signin"]'));
+}
+function nationalLifeHasSession(){
+ return location.origin==='https://www.nationallife.com'&&/Life Writing\s*#/i.test(document.body?.innerText||'')&&!document.querySelector('input[type="password"],form[action*="login"],form[action*="signin"]');
+}
+function nationalLifeWritingNumber(expectedName,expectedNumber) {
   if (location.origin !== 'https://www.nationallife.com' || location.pathname.replace(/\/$/, '') !== '/agent') return null;
   const lines=document.body.innerText.split('\n').map(line=>line.trim()).filter(Boolean);
   const index=lines.findIndex(line=>/^Life Writing #$/i.test(line));
   const number=index>0?lines[index-1]:null;
-  return /^[A-Z0-9-]{3,25}$/i.test(number||'')?number:null;
+  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const expected=normalize(expectedName);
+  const matches=line=>{const actual=normalize(line);if(actual===expected)return true;if(!expectedNumber||String(expectedNumber).toUpperCase()!==String(number).toUpperCase())return false;const wanted=expected.split(' '),parts=actual.split(' ');let position=0;for(const token of parts)if(token===wanted[position])position++;return parts[0]===wanted[0]&&parts.at(-1)===wanted.at(-1)&&position===wanted.length;};
+  const name=lines.map(line=>line.replace(/^(?:welcome|hello|hi)[,!\s]+/i,'').trim()).find(matches);
+  return name&&expected.split(' ').length>=2&&/^[A-Z0-9-]{3,25}$/i.test(number||'')?{name,number:number.toUpperCase()}:null;
 }
 
 async function goToListPage(tab, first) {
@@ -253,6 +267,7 @@ async function goToListPage(tab, first) {
 async function batch(affinity, origin, windowId) {
   let expectedOwner;
   const listUrl = base + listPath;
+  const surface=createNationalLifeSurface({incognito:Boolean(affinity.incognito),interactive:job.interactive,isSignedIn:tab=>runOn(tab,nationalLifeHasSession),status:message=>{result.textContent=message;}});job.surface=surface;
   let listTab, detailsTab, expected = 0, saved = 0, matched = 0, differing = 0, failed = 0, pending = 0, reused = 0, duplicateRows = 0;
   const seen = new Map();
   const counts = () => `Registradas: ${saved}/${expected} · Reaproveitadas: ${reused} · Com campos pendentes: ${pending} · No CRM: ${matched} · Com divergência: ${differing} · Linhas repetidas: ${duplicateRows} · Não registradas: ${failed}`;
@@ -262,10 +277,10 @@ async function batch(affinity, origin, windowId) {
   const tabMissing = error => /no tab with id|tab (?:was )?closed/i.test(error.message);
   async function openReader(tab, url) {
     if (tab) {
-      try { return await chrome.tabs.update(tab.id, { url }); }
+      try { return await surface.navigate(tab,url); }
       catch (error) { if (!tabMissing(error)) throw error; }
     }
-    return chrome.tabs.create({ url, active: false, windowId });
+    return surface.open(url);
   }
   async function restorePage(first, reload = false) {
     let lastError;
@@ -296,21 +311,25 @@ async function batch(affinity, origin, windowId) {
     if (!access?.allowed) throw Error('Piloto indisponível para esta conta.');
     if(job.owner&&access.owner!==job.owner)throw Error('A conta mudou durante a sincronização.');
     expectedOwner=access.owner;job.owner=access.owner;
-    if(!access.pilot){
+    {
       const expectedNumber=String(access.writingNumber||'').trim().toUpperCase();
-      if(!expectedNumber)throw Error('Cadastre seu número de agente NLG no portal antes de sincronizar.');
+      if(!access.agentName)throw Error('Preencha seu nome completo no perfil do portal antes de sincronizar.');
       result.textContent='Conferindo a conta National Life aberta…';
       listTab=await openReader(null,base+'/agent/');
       let writingNumber;
       for(let attempt=0;attempt<18;attempt++){
         const current=await chrome.tabs.get(listTab.id);
+        if(current.status==='complete'&&!job.surface.authenticated(current)){await surface.login(listTab);attempt=-1;continue;}
         if(current.status==='complete'&&current.url?.startsWith(base+'/agent/')){
-          writingNumber=await runOn(listTab,nationalLifeWritingNumber);
+          writingNumber=await runOn(listTab,nationalLifeWritingNumber,access.agentName,expectedNumber);
           if(writingNumber)break;
+          if(await runOn(listTab,nationalLifeLoginRequired)){await surface.login(listTab);attempt=-1;continue;}
         }
         await pause(600);
       }
-      if(String(writingNumber||'').toUpperCase()!==expectedNumber)throw Error('A conta aberta na National Life não pôde ser confirmada pelo número de agente NLG.');
+      if(!writingNumber||expectedNumber&&writingNumber.number!==expectedNumber)throw Error('A conta aberta na National Life não corresponde ao nome completo e número do agente. Entre na conta correta.');
+      const identity=await runOn(affinity,affinityRequest,origin,{action:'identity',name:writingNumber.name,number:writingNumber.number},expectedOwner);
+      if(!identity?.verified)throw Error('A identidade da conta National Life não pôde ser confirmada.');
       listTab=await openReader(listTab,listUrl);
     }
     expected = Math.max(1,Number(access.minimum)||1);
@@ -414,7 +433,7 @@ async function batch(affinity, origin, windowId) {
   } catch (error) {
     result.textContent = 'Conferência interrompida. ' + error.message + '\n' + counts();
   } finally {
-    for (const tab of [detailsTab, listTab]) if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
+    await surface.close();delete job.surface;
   }
 }
 
@@ -428,7 +447,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return;
   }
   if (message?.type === 'nlg-progress') {
-    reply(job?.owner && job.owner===message.owner && job.origin === url.origin && Boolean(job.incognito)===Boolean(tab.incognito) ? job : null);
+    reply(job?.owner && job.owner===message.owner && job.origin === url.origin && Boolean(job.incognito)===Boolean(tab.incognito) ? {running:job.running,owner:job.owner,origin:job.origin,incognito:job.incognito,message:job.message,issues:job.issues} : null);
     return;
   }
   if (message?.type === 'nlg-background-start'||message?.type === 'nlg-start') {
@@ -438,29 +457,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     (async()=>{
       if(typeof requireStoreConsent==='function')await requireStoreConsent();
       if(typeof requireNationalLifeConsent==='function')await requireNationalLifeConsent();
-      const reader=await chrome.tabs.create({url:url.origin+'/carrier-sync-runner.html',active:false,windowId:tab.windowId});
-      try{
-        for(let i=0;i<80;i++){
-          const state=await chrome.tabs.get(reader.id);
-          if(state.status==='complete')break;
-          await new Promise(resolve=>setTimeout(resolve,250));
-        }
-        startJob(reader,url,reply,true,String(message.owner||''));
-      }catch(error){await chrome.tabs.remove(reader.id).catch(()=>{});throw error;}
+      startJob(tab,url,reply,false,String(message.owner||''),message.type==='nlg-start');
     })().catch(error=>reply({ok:false,error:error.message})).finally(()=>{backgroundStarting=false;});
     return true;
   }
 
 });
 
-function startJob(tab,url,reply,background=false,owner='') {
+function startJob(tab,url,reply,background=false,owner='',interactive=false) {
   if(job?.running){reply({error:'Já existe uma conferência em andamento nesta extensão.'});return;}
-  job = { running: true, owner, origin: url.origin, tabId: tab.id, incognito:Boolean(tab.incognito), message: 'Verificando a sessão…', issues: [] };
+  job = { running: true, interactive, owner, origin: url.origin, tabId: tab.id, incognito:Boolean(tab.incognito), message: 'Verificando a sessão…', issues: [] };
   const keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo().catch(() => {}), 20000);
   void batch(tab, url.origin, tab.windowId).finally(() => {
     clearInterval(keepAlive);
     job.running = false;
-    if(background)void chrome.tabs.remove(tab.id).catch(()=>{});
+
   });
   reply({ ok: true });
 }

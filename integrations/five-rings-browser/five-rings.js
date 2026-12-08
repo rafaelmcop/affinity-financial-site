@@ -55,8 +55,8 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   progress('dashboard');const dashboard=await read('/account/dashboard');if(dashboard.contentType!=='text/html')throw Error('Painel indisponível.');
   if(location.origin===base&&location.pathname==='/account/dashboard'&&document.body){const waitUntil=Date.now()+25000;while((!/total\s+credits/i.test(document.body.innerText||'')||!/leadership\s+retreat/i.test(document.body.innerText||''))&&Date.now()<waitUntil)await new Promise(resolve=>setTimeout(resolve,250));dashboard.body=document.body.innerHTML;}
   const cleanedDashboard=cleaned(dashboard.body);email=String(message.portalEmail||'').trim().toLowerCase();
-  const matchedAccount=email&&cleanedDashboard.toLowerCase().includes(email);
-  if(!email||(!matchedAccount&&message.manualConfirmed!==true))throw Error('Confirme que esta conta Five Rings pertence ao agente selecionado.');
+  const matchedAccount=email&&(cleanedDashboard.toLowerCase().match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9][a-z0-9.-]*/g)||[]).includes(email);
+  if(!email||!matchedAccount)throw Error('A conta aberta no Five Rings não corresponde ao e-mail Five Rings cadastrado para este agente. Entre na conta correta para sincronizar.');
   const resume=message.resume,canResume=matchedAccount&&resume?.owner===email&&Date.now()-resume.capturedAt>=0&&Date.now()-resume.capturedAt<600000&&Array.isArray(resume.pages)&&resume.pages.length<=63;
   const saved=new Map();if(canResume){capturedAt=resume.capturedAt;for(const page of resume.pages){try{const url=new URL(page.url);if(url.origin===base&&!url.search&&/^\/account\/(clients|policies|agents)(?:\/data|\/[0-9a-f-]+)$/.test(url.pathname)&&typeof page.body==='string'&&page.body.length<=2000000)saved.set(url.pathname,page);}catch{}}}
   pages.push({url:base+'/account/dashboard',body:cleanedDashboard,contentType:'text/html'});
@@ -82,7 +82,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   async function worker(){while(!failure&&cursor<links.length){const link=links[cursor++],path=new URL(link).pathname;try{let page=saved.get(path);if(!page){const detail=await read(path);if(detail.contentType!=='text/html')throw Error('Detalhe de cliente indisponível.');page={url:link,body:cleaned(detail.body),contentType:'text/html'};}pages.push(page);progress('details',++finished,links.length);}catch(error){failure ||= error;}}}
   await Promise.all(Array.from({length:Math.min(3,links.length)},()=>worker()));if(failure)throw failure;
 
-  return {ok:true,snapshot:{version:1,agentRoster:true,agentCaptureStatus,connectorVersion:chrome.runtime.getManifest?.().version||'unpacked',capturedAt,portalEmail:email,manualConfirmed:message.manualConfirmed===true,pages}};
+  return {ok:true,snapshot:{version:1,agentRoster:true,agentCaptureStatus,connectorVersion:chrome.runtime.getManifest?.().version||'unpacked',capturedAt,portalEmail:email,manualConfirmed:false,pages}};
  })().then(reply).catch(error=>{
   const interrupted=/tempo total|demorou|timeout|timed out|Failed to fetch|NetworkError/i.test(error.message||'');
   const checkpoint=interrupted&&email&&pages.length?{owner:email,capturedAt,pages:pages.filter(p=>!p.url.endsWith('/dashboard'))}:undefined;

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {agentCarrierFeatures,carrierFeatures,newAgentFeatures} from './worker/user-access.js';
+test('as duas seguradoras ficam disponíveis para todos os agentes aprovados, sem conceder acesso a assistentes ou contas bloqueadas',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE adminAccounts(email TEXT,accountType TEXT,isActive INTEGER,status TEXT)');
+ const rows=[['agent','agent',1,'approved'],['both','both',1,'approved'],['assistant','assistant',1,'approved'],['admin','admin',1,'approved'],['blocked','agent',0,'approved'],['pending','agent',1,'pending']];
+ for(const [name,...values] of rows)db.prepare('INSERT INTO adminAccounts VALUES(?,?,?,?)').run(name+'@example.test',...values);
+ const env={DB:{prepare(sql){let args=[];return {bind(...values){args=values;return this},async first(){return db.prepare(sql).get(...args)}}}}};
+ for(const name of ['agent','both'])assert.deepEqual(await agentCarrierFeatures(env,name.toUpperCase()+'@EXAMPLE.TEST'),carrierFeatures);
+ for(const name of ['assistant','admin','blocked','pending','missing',"agent' OR 1=1 --"])assert.deepEqual(await agentCarrierFeatures(env,name+'@example.test'),[]);
+ for(const feature of carrierFeatures)assert(newAgentFeatures.includes(feature));
+ db.close();
+});
+import {saveNationalLifeIdentity} from './worker/carrier-identity.js';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+test('National Life coleta nome e número no perfil conectado, sem aceitar outro titular',async()=>{
+ const source=await readFile(new URL('../integrations/national-life-browser/background.js',import.meta.url),'utf8');
+ const fn=source.slice(source.indexOf('function nationalLifeWritingNumber('),source.indexOf('async function goToListPage'));
+ const ctx=vm.createContext({location:{origin:'https://www.nationallife.com',pathname:'/agent/'},document:{body:{innerText:'Welcome, Agente Exemplo Completo\nX17b3\nLife Writing #'}}});vm.runInContext(fn,ctx);
+ assert.equal(ctx.nationalLifeWritingNumber('Agente Exemplo Completo').number,'X17B3');
+ assert.equal(ctx.nationalLifeWritingNumber('Outra Pessoa'),null);
+ assert.equal(ctx.nationalLifeWritingNumber('Agente Completo','X17B3').name,'Agente Exemplo Completo');
+ assert.equal(ctx.nationalLifeWritingNumber('Agente Completo'),null);
+ assert.equal(ctx.nationalLifeWritingNumber('Agente Completo','WRONG'),null);
+ ctx.location.pathname='/agent/book-of-business';assert.equal(ctx.nationalLifeWritingNumber('Agente Exemplo Completo'),null);
+});
+test('número NLG é salvo somente no dono correspondente e nunca substitui vínculo divergente',async()=>{
+ const db=new DatabaseSync(':memory:');const env={DB:{prepare(sql){let args=[];return {bind(...values){args=values;return this},async first(){return db.prepare(sql).get(...args)},async run(){return db.prepare(sql).run(...args)}}}}};
+ const staff={name:'Agente Exemplo Completo',owner:'agent:one@example.test'};
+ await assert.rejects(saveNationalLifeIdentity(env,staff,{name:'Outra Pessoa',number:'A1234'}),/não corresponde/);
+ assert.equal((await saveNationalLifeIdentity(env,staff,{name:'AGENTE EXEMPLO COMPLETO',number:'a1234'})).verified,true);
+ assert.equal(db.prepare('SELECT number FROM agentRegistrationNumbers WHERE owner=?').get(staff.owner).number,'A1234');
+ assert((await saveNationalLifeIdentity(env,{...staff,name:'Agente Completo'},{name:staff.name,number:'A1234'})).verified);
+ await assert.rejects(saveNationalLifeIdentity(env,{...staff,owner:'agent:new@example.test',name:'Agente Completo'},{name:staff.name,number:'A1234'}),/não corresponde/);
+ await assert.rejects(saveNationalLifeIdentity(env,staff,{name:staff.name,number:'B9876'}),/diferente/);
+ await saveNationalLifeIdentity(env,{...staff,owner:'agent:two@example.test'},{name:staff.name,number:'B9876'});
+ assert.equal(db.prepare('SELECT number FROM agentRegistrationNumbers WHERE owner=?').get(staff.owner).number,'A1234');db.close();
+});
