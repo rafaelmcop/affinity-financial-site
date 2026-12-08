@@ -222,15 +222,24 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(tab, predicate, label) {
   for (let attempt = 0; attempt < 18; attempt++) {
     const current = await chrome.tabs.get(tab.id);
+    if(current.status==='complete'&&!job.surface.authenticated(current)){await job.surface.login(tab);continue;}
     if (current.status === 'complete' && current.url?.startsWith(base + '/agent/')) {
       const snapshot = await runOn(tab, readPage, listPath, 'snapshot');
       if (snapshot && predicate(snapshot)) return snapshot;
+      if(!snapshot&&await runOn(tab,nationalLifeLoginRequired)){await job.surface.login(tab);continue;}
     }
     await pause(600);
   }
   throw Error(label);
 }
 
+function nationalLifeLoginRequired(){
+ if(location.origin!=='https://www.nationallife.com')return true;
+ return Boolean(document.querySelector('input[type="password"],form[action*="login"],form[action*="signin"]'));
+}
+function nationalLifeHasSession(){
+ return location.origin==='https://www.nationallife.com'&&/Life Writing\s*#/i.test(document.body?.innerText||'')&&!document.querySelector('input[type="password"],form[action*="login"],form[action*="signin"]');
+}
 function nationalLifeWritingNumber(expectedName,expectedNumber) {
   if (location.origin !== 'https://www.nationallife.com' || location.pathname.replace(/\/$/, '') !== '/agent') return null;
   const lines=document.body.innerText.split('\n').map(line=>line.trim()).filter(Boolean);
@@ -258,6 +267,7 @@ async function goToListPage(tab, first) {
 async function batch(affinity, origin, windowId) {
   let expectedOwner;
   const listUrl = base + listPath;
+  const surface=createNationalLifeSurface({incognito:Boolean(affinity.incognito),interactive:job.interactive,isSignedIn:tab=>runOn(tab,nationalLifeHasSession),status:message=>{result.textContent=message;}});job.surface=surface;
   let listTab, detailsTab, expected = 0, saved = 0, matched = 0, differing = 0, failed = 0, pending = 0, reused = 0, duplicateRows = 0;
   const seen = new Map();
   const counts = () => `Registradas: ${saved}/${expected} · Reaproveitadas: ${reused} · Com campos pendentes: ${pending} · No CRM: ${matched} · Com divergência: ${differing} · Linhas repetidas: ${duplicateRows} · Não registradas: ${failed}`;
@@ -267,10 +277,10 @@ async function batch(affinity, origin, windowId) {
   const tabMissing = error => /no tab with id|tab (?:was )?closed/i.test(error.message);
   async function openReader(tab, url) {
     if (tab) {
-      try { return await chrome.tabs.update(tab.id, { url }); }
+      try { return await surface.navigate(tab,url); }
       catch (error) { if (!tabMissing(error)) throw error; }
     }
-    return chrome.tabs.create({ url, active: false, windowId });
+    return surface.open(url);
   }
   async function restorePage(first, reload = false) {
     let lastError;
@@ -309,9 +319,11 @@ async function batch(affinity, origin, windowId) {
       let writingNumber;
       for(let attempt=0;attempt<18;attempt++){
         const current=await chrome.tabs.get(listTab.id);
+        if(current.status==='complete'&&!job.surface.authenticated(current)){await surface.login(listTab);attempt=-1;continue;}
         if(current.status==='complete'&&current.url?.startsWith(base+'/agent/')){
           writingNumber=await runOn(listTab,nationalLifeWritingNumber,access.agentName,expectedNumber);
           if(writingNumber)break;
+          if(await runOn(listTab,nationalLifeLoginRequired)){await surface.login(listTab);attempt=-1;continue;}
         }
         await pause(600);
       }
@@ -421,7 +433,7 @@ async function batch(affinity, origin, windowId) {
   } catch (error) {
     result.textContent = 'Conferência interrompida. ' + error.message + '\n' + counts();
   } finally {
-    for (const tab of [detailsTab, listTab]) if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
+    await surface.close();delete job.surface;
   }
 }
 
@@ -435,7 +447,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return;
   }
   if (message?.type === 'nlg-progress') {
-    reply(job?.owner && job.owner===message.owner && job.origin === url.origin && Boolean(job.incognito)===Boolean(tab.incognito) ? job : null);
+    reply(job?.owner && job.owner===message.owner && job.origin === url.origin && Boolean(job.incognito)===Boolean(tab.incognito) ? {running:job.running,owner:job.owner,origin:job.origin,incognito:job.incognito,message:job.message,issues:job.issues} : null);
     return;
   }
   if (message?.type === 'nlg-background-start'||message?.type === 'nlg-start') {
@@ -445,30 +457,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     (async()=>{
       if(typeof requireStoreConsent==='function')await requireStoreConsent();
       if(typeof requireNationalLifeConsent==='function')await requireNationalLifeConsent();
-      if(typeof carrierPortalNlgRequest==='function'){startJob(tab,url,reply,false,String(message.owner||''));return;}
-      const reader=await chrome.tabs.create({url:url.origin+'/carrier-sync-runner.html',active:false,windowId:tab.windowId});
-      try{
-        for(let i=0;i<80;i++){
-          const state=await chrome.tabs.get(reader.id);
-          if(state.status==='complete')break;
-          await new Promise(resolve=>setTimeout(resolve,250));
-        }
-        startJob(reader,url,reply,true,String(message.owner||''));
-      }catch(error){await chrome.tabs.remove(reader.id).catch(()=>{});throw error;}
+      startJob(tab,url,reply,false,String(message.owner||''),message.type==='nlg-start');
     })().catch(error=>reply({ok:false,error:error.message})).finally(()=>{backgroundStarting=false;});
     return true;
   }
 
 });
 
-function startJob(tab,url,reply,background=false,owner='') {
+function startJob(tab,url,reply,background=false,owner='',interactive=false) {
   if(job?.running){reply({error:'Já existe uma conferência em andamento nesta extensão.'});return;}
-  job = { running: true, owner, origin: url.origin, tabId: tab.id, incognito:Boolean(tab.incognito), message: 'Verificando a sessão…', issues: [] };
+  job = { running: true, interactive, owner, origin: url.origin, tabId: tab.id, incognito:Boolean(tab.incognito), message: 'Verificando a sessão…', issues: [] };
   const keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo().catch(() => {}), 20000);
   void batch(tab, url.origin, tab.windowId).finally(() => {
     clearInterval(keepAlive);
     job.running = false;
-    if(background)void chrome.tabs.remove(tab.id).catch(()=>{});
+
   });
   reply({ ok: true });
 }
