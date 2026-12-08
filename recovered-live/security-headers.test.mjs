@@ -37,3 +37,9 @@ test('API and static resources keep their status and do not get HTML rewriting',
   assert.match(response.headers.get('cache-control'),/no-store/);
   assert.equal(response.headers.get('X-Frame-Options'),'DENY');
 });
+
+test('report-only policy enumerates providers and adds base, manifest, worker and inline-attribute protection without enforcing the rollout',()=>{
+ const response=context.secureResponse(new Response('',{headers:{'content-type':'text/html'}})),report=response.headers.get('Content-Security-Policy-Report-Only'),enforced=response.headers.get('Content-Security-Policy');
+ for(const rule of ["base-uri 'none'","object-src 'none'","frame-ancestors 'none'","manifest-src 'self'","worker-src 'self' blob:","script-src-attr 'none'",'https://fonts.googleapis.com','https://fonts.gstatic.com','https://calendly.com','https://assets.calendly.com','https://maps.googleapis.com','https://player.vimeo.com','https://www.youtube.com','https://www.youtube-nocookie.com'])assert(report.includes(rule),rule);
+ assert(enforced.includes("script-src 'self' 'unsafe-inline'"));assert(!enforced.includes("manifest-src"));assert.equal(response.headers.get('x-frame-options'),'DENY');assert.equal(response.headers.get('permissions-policy'),'camera=(self), microphone=(), geolocation=()');
+});

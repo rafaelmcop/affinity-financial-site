@@ -1,3 +1,4 @@
+import {verifyEnvironmentAdminPassword} from './admin-password.js';
 import {markWhatsappRead,whatsappUnread} from './communication-counts.js';
 import {forwardingSettings,saveForwarding,forwardIncoming} from './mail-forwarding.js';
 import {routingSettings,saveRouting,relayConfiguredMail} from './assistant-mail-routing.js';
@@ -42062,6 +42063,21 @@ var contentSecurityPolicy = [
   "frame-src https://player.vimeo.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://calendly.com",
   "upgrade-insecure-requests"
 ].join("; ");
+// Fase de observação: o CSP aplicado continua inalterado.
+function reportOnlySecurityPolicy(nonce) {
+ return [
+  "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
+  "form-action 'self' https://calendly.com",
+  `script-src 'self' 'nonce-${nonce}' https://maps.googleapis.com https://maps.gstatic.com https://assets.calendly.com`,
+  "script-src-attr 'none'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://assets.calendly.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:", "media-src 'self' blob: https:",
+  "connect-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://calendly.com https://assets.calendly.com https://player.vimeo.com https://vimeo.com",
+  "frame-src 'self' https://player.vimeo.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://calendly.com",
+  "worker-src 'self' blob:", "manifest-src 'self'", "upgrade-insecure-requests"
+ ].join('; ');
+}
 function secureResponse(response, options = {}) {
   response = applySiteBranding(response);
   const secured = new Response(response.body, response);
@@ -42078,7 +42094,7 @@ function secureResponse(response, options = {}) {
   const isHtml = (secured.headers.get("Content-Type") || "").includes("text/html");
   const nonce = isHtml ? toBase64Url(crypto.getRandomValues(new Uint8Array(24))) : null;
   if (nonce) {
-    secured.headers.set("Content-Security-Policy-Report-Only", contentSecurityPolicy.replace("'unsafe-inline'", `'nonce-${nonce}'`).replace("connect-src 'self' https:", "connect-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://calendly.com https://assets.calendly.com https://player.vimeo.com https://vimeo.com") + "; worker-src 'self' blob:; script-src-attr 'none'");
+    secured.headers.set("Content-Security-Policy-Report-Only", reportOnlySecurityPolicy(nonce));
     secured.headers.set("Cache-Control", "private, no-store, max-age=0");
     secured.headers.delete("ETag");
     secured.headers.delete("Content-Length");
@@ -42996,16 +43012,7 @@ async function runProcedure(name, input, request, env, delegation=null, context=
       "SELECT * FROM adminAccounts WHERE lower(email)=?"
     ).bind(email).first();
     const accountMatches = account && !account.portalDeletedAt && String(account.status || "approved") === "approved" && Number(account.isActive) === 1 ? await bcryptjs_default.compare(password, String(account.passwordHash)) : false;
-    const passwordHash = new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(password))
-    );
-    const expectedHash = new Uint8Array(
-      await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(env.ADMIN_PASSWORD)
-      )
-    );
-    const environmentMatches = email === env.ADMIN_EMAIL.toLowerCase() && constantTimeEqual(passwordHash, expectedHash);
+    const environmentMatches = !account && await verifyEnvironmentAdminPassword(env, email, password, bcryptjs_default.compare);
     const authorized = account ? accountMatches && ["admin", "both"].includes(String(account.accountType || "admin")) : environmentMatches;
     if (!authorized) {
       return trpcError("Credenciais inv\xE1lidas", "UNAUTHORIZED", 401);
@@ -46750,7 +46757,7 @@ Affinity Financial Consulting`,
     ).bind(adminEmail.toLowerCase()).first();
     const current = String(input.currentPassword ?? ""), next = String(input.newPassword ?? "");
     const accountMatches = account ? await bcryptjs_default.compare(current, String(account.passwordHash)) : false;
-    const envMatches = adminEmail.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && current === env.ADMIN_PASSWORD;
+    const envMatches = !account && await verifyEnvironmentAdminPassword(env, adminEmail, current, bcryptjs_default.compare);
     if (!accountMatches && !envMatches)
       return trpcError("Senha atual inv\xE1lida");
     if (!validStrongPassword(next))
