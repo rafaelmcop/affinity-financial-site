@@ -19,7 +19,7 @@ return (await env.DB.prepare("SELECT a.name,a.email,COALESCE(r.exempt,0) AS exem
 export async function markPortalFiveRingsSync(env,email,now=Date.now()){await fiveRingsSchema(env);await env.DB.prepare('INSERT INTO agentFiveRingsRequirements(agentEmail,lastPortalSyncAt) VALUES(?,?) ON CONFLICT(agentEmail) DO UPDATE SET lastPortalSyncAt=excluded.lastPortalSyncAt,updatedAt=CURRENT_TIMESTAMP').bind(email.toLowerCase(),now).run();}
 
 export async function prepareBrowserFiveRings(env,owner,confirmed){
-if(confirmed!==true)throw Error('Confirme a conta aberta no Five Rings antes de sincronizar.');
+// Preparing the connection does not import records; the snapshot must independently match its owner.
 owner=String(owner).trim().toLowerCase();
 await env.DB.prepare("INSERT INTO agentFiveRingsConnections (agentEmail,portalEmail,encryptedPassword,trustDevice,status) VALUES (?,?,'',1,'browser') ON CONFLICT(agentEmail) DO NOTHING").bind(owner,owner).run();
 return {success:true,browserOnly:true};

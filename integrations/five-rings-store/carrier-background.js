@@ -59,7 +59,7 @@ async function runFiveRingsCarrierTask(task,message){
  const readerJob={tab:task.portalTab,windowId:task.windowId,incognito:task.incognito,started:Date.now(),progress:null};task.reader=readerJob;
  let capture;
  for(let attempt=0;attempt<2;attempt++){
-  capture=await collectSnapshot({portalEmail:connection.portalEmail,manualConfirmed:message.manualConfirmed===true},readerJob);
+  capture=await collectSnapshot({portalEmail:connection.portalEmail,manualConfirmed:false},readerJob);
   if(capture?.ok)break;
   if(attempt||Date.now()-task.started>240000||!/etapas concluídas podem ser retomadas por até 10 minutos/i.test(capture?.error||''))throw Error(capture?.error||'A leitura Five Rings não foi concluída.');
   await carrierWait(1500);

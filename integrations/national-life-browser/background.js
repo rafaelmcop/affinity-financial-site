@@ -231,12 +231,16 @@ async function waitFor(tab, predicate, label) {
   throw Error(label);
 }
 
-function nationalLifeWritingNumber() {
+function nationalLifeWritingNumber(expectedName,expectedNumber) {
   if (location.origin !== 'https://www.nationallife.com' || location.pathname.replace(/\/$/, '') !== '/agent') return null;
   const lines=document.body.innerText.split('\n').map(line=>line.trim()).filter(Boolean);
   const index=lines.findIndex(line=>/^Life Writing #$/i.test(line));
   const number=index>0?lines[index-1]:null;
-  return /^[A-Z0-9-]{3,25}$/i.test(number||'')?number:null;
+  const normalize=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const expected=normalize(expectedName);
+  const matches=line=>{const actual=normalize(line);if(actual===expected)return true;if(!expectedNumber||String(expectedNumber).toUpperCase()!==String(number).toUpperCase())return false;const wanted=expected.split(' '),parts=actual.split(' ');let position=0;for(const token of parts)if(token===wanted[position])position++;return parts[0]===wanted[0]&&parts.at(-1)===wanted.at(-1)&&position===wanted.length;};
+  const name=lines.map(line=>line.replace(/^(?:welcome|hello|hi)[,!\s]+/i,'').trim()).find(matches);
+  return name&&expected.split(' ').length>=2&&/^[A-Z0-9-]{3,25}$/i.test(number||'')?{name,number:number.toUpperCase()}:null;
 }
 
 async function goToListPage(tab, first) {
@@ -297,21 +301,23 @@ async function batch(affinity, origin, windowId) {
     if (!access?.allowed) throw Error('Piloto indisponível para esta conta.');
     if(job.owner&&access.owner!==job.owner)throw Error('A conta mudou durante a sincronização.');
     expectedOwner=access.owner;job.owner=access.owner;
-    if(!access.pilot){
+    {
       const expectedNumber=String(access.writingNumber||'').trim().toUpperCase();
-      if(!expectedNumber)throw Error('Cadastre seu número de agente NLG no portal antes de sincronizar.');
+      if(!access.agentName)throw Error('Preencha seu nome completo no perfil do portal antes de sincronizar.');
       result.textContent='Conferindo a conta National Life aberta…';
       listTab=await openReader(null,base+'/agent/');
       let writingNumber;
       for(let attempt=0;attempt<18;attempt++){
         const current=await chrome.tabs.get(listTab.id);
         if(current.status==='complete'&&current.url?.startsWith(base+'/agent/')){
-          writingNumber=await runOn(listTab,nationalLifeWritingNumber);
+          writingNumber=await runOn(listTab,nationalLifeWritingNumber,access.agentName,expectedNumber);
           if(writingNumber)break;
         }
         await pause(600);
       }
-      if(String(writingNumber||'').toUpperCase()!==expectedNumber)throw Error('A conta aberta na National Life não pôde ser confirmada pelo número de agente NLG.');
+      if(!writingNumber||expectedNumber&&writingNumber.number!==expectedNumber)throw Error('A conta aberta na National Life não corresponde ao nome completo e número do agente. Entre na conta correta.');
+      const identity=await runOn(affinity,affinityRequest,origin,{action:'identity',name:writingNumber.name,number:writingNumber.number},expectedOwner);
+      if(!identity?.verified)throw Error('A identidade da conta National Life não pôde ser confirmada.');
       listTab=await openReader(listTab,listUrl);
     }
     expected = Math.max(1,Number(access.minimum)||1);

@@ -1,6 +1,6 @@
 # Chrome Web Store — Affinity Carrier Connector
 
-Verificado na loja oficial em 8 de dezembro de 2026: a versão publicada é 1.1.3, atualizada em 1 de dezembro de 2026. A versão 1.1.4 está preparada para envio; seu status na loja precisa ser conferido após a submissão.
+Verificado na loja oficial em 8 de dezembro de 2026: a versão publicada é 1.1.3, atualizada em 1 de dezembro de 2026. A versão 1.1.4 foi enviada para análise em 8 de dezembro e retirada para incorporar a identificação automática. O pacote 1.1.5 foi carregado como rascunho; seu status precisa ser conferido após a submissão.
 
 Histórico de publicação: Updated 2026-11-30. Version 1.1.3 was uploaded to the existing publisher us.rafael@icloud.com and submitted for review. The dashboard confirmed “Revisão pendente”; automatic publication after approval is enabled. The prior published package was 1.1.0. The pending 1.1.2 review was withdrawn to include rendered-credit capture, achieved-goal parsing, native status_id filters and early complete-team capture in 1.1.3. Submission does not mean installed browsers have received 1.1.3 yet.
 
@@ -8,7 +8,7 @@ Store item: mgpnjfokklkcbgpmkcfhiadldijhapic
 Publisher: 16a125e2-2d7d-4c68-a28c-cb7b656e1d14
 Distribution: unlisted; no charge to install.
 
-## Descrição da atualização 1.1.4 em preparação
+## Descrição da atualização 1.1.5
 
 Connect authorized carrier records to your Affinity agent portal. Sign in directly with Five Rings or National Life and complete the carrier security checks there.
 

@@ -1,3 +1,4 @@
+import {saveNationalLifeIdentity} from './carrier-identity.js';
 import {fiveRingsRunnerRoute} from './five-rings-runner.js';
 import {markWhatsappRead,whatsappUnread} from './communication-counts.js';
 import {forwardingSettings,saveForwarding,forwardIncoming} from './mail-forwarding.js';
@@ -45413,7 +45414,6 @@ Affinity Financial Consulting`,
     await ensureCarrierConnectionTables(env);
     const owner = adminEmail.toLowerCase();
     if(input.browserOnly===true){
-      if(input.manualConfirmed!==true)return trpcError('Confirme a conta aberta no Five Rings antes de sincronizar.');
       return trpcResult(await prepareBrowserFiveRings(env,owner,true));
     }
     const current = await env.DB.prepare(
@@ -48332,7 +48332,7 @@ let appsResponse=null;
  if(request.method==='GET'){
  const destinations={'/agentes/conectar-email':'email','/agentes/conectar-agenda':'calendar','/agentes/configuracoes-agenda':'calendar','/agentes/configuracoes':'','/agentes/pagina-publica':'profile'};
  if(Object.hasOwn(destinations,url.pathname)){const section=destinations[url.pathname],target=new URL(section==='profile'?'/agentes/empresa':'/agentes/apps',url);target.search=url.search;if(section==='profile')target.hash='public-profile-settings';else target.hash=section||url.hash;return Response.redirect(target,302);}
- if(url.pathname==='/agentes/apps'){const email=await getAdminEmail(request,env),access=email?await getAdminAccess(email,env):null;if(!access?.account?.isActive||access.account.status!=='approved')return Response.redirect(new URL('/agentes/login',url),302);appsResponse=await env.ASSETS.fetch(new Request(new URL('/agent-apps.html',url),request));const nlgAllowed=await nlgBrowserAllowed(env,access.account);appsResponse=new HTMLRewriter().on('#nlg-pilot',{element(el){el.removeAttribute('hidden');if(!nlgAllowed)el.setInnerContent('<summary>National Life · sincronização <span class="app-state">Não liberada</span></summary><p>O botão Five Rings atualiza somente o Five Rings. Para sincronizar a National Life, o Admin precisa liberar essa integração para sua conta e cadastrar seu número de agente NLG.</p>',{html:true});}}).on('#nlg-pilot-download',{element(el){if(!isNlgPilotAccount(access.account))el.remove();}}).transform(appsResponse);}
+ if(url.pathname==='/agentes/apps'){const email=await getAdminEmail(request,env),access=email?await getAdminAccess(email,env):null;if(!access?.account?.isActive||access.account.status!=='approved')return Response.redirect(new URL('/agentes/login',url),302);appsResponse=await env.ASSETS.fetch(new Request(new URL('/agent-apps.html',url),request));const nlgAllowed=await nlgBrowserAllowed(env,access.account);appsResponse=new HTMLRewriter().on('#nlg-pilot',{element(el){el.removeAttribute('hidden');if(!nlgAllowed)el.setInnerContent('<summary>National Life · sincronização <span class="app-state">Disponível para agentes</span></summary><p>Entre com uma conta de agente ativa e aprovada para sincronizar seus próprios dados da National Life.</p>',{html:true});}}).on('#nlg-pilot-download',{element(el){if(!isNlgPilotAccount(access.account))el.remove();}}).transform(appsResponse);}
  }
  const backgroundRunner=await fiveRingsRunnerRoute(request,env,async()=>{const email=await getAdminEmail(request,env);if(!email)return 'login';const access=await getAdminAccess(email,env);return Boolean(access.account?.isActive&&access.account.status==='approved'&&await hasFeature(env,email,'five_rings'));});if(backgroundRunner)return secureResponse(backgroundRunner,{privateData:true});
  if(request.method==='GET'&&url.pathname==='/agent-five-rings-sync.html'){const target=new URL('/agentes/apps',url);target.search=url.search;target.hash='five-rings';return Response.redirect(target,302);}
@@ -48373,6 +48373,7 @@ let appsResponse=null;
     const record=await boundedJson(request,2048);
     const owner=staff.email.toLowerCase();
     if(request.headers.has('x-affinity-sync-owner')&&request.headers.get('x-affinity-sync-owner')!==owner)return Response.json({error:'A conta mudou durante a sincronização.'},{status:403,headers});
+    if(record?.action==='identity')return Response.json(await saveNationalLifeIdentity(env,staff,record),{headers});
     const result=record?.action==='correct'?await saveNlgPilotCorrection(env.DB,owner,record):Object.hasOwn(record||{},'assignments')?await saveNlgPilotAgents(env.DB,owner,record.assignments):await saveNlgPilotPolicy(env.DB,owner,record);
     return Response.json(result||{error:'Dados da apólice incompletos ou inválidos.'},{status:result?200:400,headers});
    }catch(error){return Response.json({error:'Não foi possível validar a apólice.'},{status:error.status||503,headers});}
@@ -48381,8 +48382,9 @@ let appsResponse=null;
   if(url.searchParams.get('pending')==='1')return Response.json({pending:await nlgPilotPendingPolicies(env.DB,staff.email.toLowerCase())},{headers});
   if(url.searchParams.get('fresh')==='1'){
    const pilot=isNlgPilotAccount(staff);
-   const registration=pilot?null:await env.DB.prepare('SELECT number FROM agentRegistrationNumbers WHERE owner=? AND pending=0').bind(staff.owner).first();
-   return Response.json({allowed:true,owner:staff.email.toLowerCase(),pilot,minimum:pilot?264:1,writingNumber:registration?.number||null,policies:await nlgPilotFreshPolicies(env.DB,staff.email.toLowerCase())},{headers});
+   await env.DB.prepare('CREATE TABLE IF NOT EXISTS agentRegistrationNumbers(owner TEXT PRIMARY KEY,number TEXT,pending INTEGER NOT NULL DEFAULT 1,nextPromptAt INTEGER NOT NULL DEFAULT 0,updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)').run();
+   const registration=await env.DB.prepare('SELECT number FROM agentRegistrationNumbers WHERE owner=? AND pending=0').bind(staff.owner).first();
+   return Response.json({allowed:true,owner:staff.email.toLowerCase(),agentName:staff.name,pilot,minimum:pilot?264:1,writingNumber:registration?.number||null,policies:await nlgPilotFreshPolicies(env.DB,staff.email.toLowerCase())},{headers});
   }
   if(url.searchParams.get('background')==='1'){
    await nlgPilotFreshPolicies(env.DB,staff.email.toLowerCase());
