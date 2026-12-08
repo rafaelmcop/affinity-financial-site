@@ -152,6 +152,7 @@ import {readRates,saveRates,affiliateSourceSales} from './affiliate-rates.js';
 import {leadFlowRoute,leadSchema,staffIdentity,storeCentralContacts,protectInternalContacts,configuredAccess} from './lead-flow.js';
 import {affiliateWhatsappRoute,contactBridge} from './affiliate-whatsapp.js';
 import {whatsappLeadsRoute} from './whatsapp-leads.js';
+function mailboxUnreadStatement(env,owner){return env.DB.prepare(`SELECT COUNT(*) AS total FROM agentMailboxEmails m WHERE lower(m.agentEmail)=? AND ${PROFESSIONAL_MAILBOX_SQL} AND m.direction='received' AND m.readAt IS NULL AND m.deletedAt IS NULL AND m.folderId IS NULL`).bind(owner.toLowerCase());}
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -42954,7 +42955,6 @@ async function portalAiDeliveryLog(env,owner){
     const waDeliveries=await whatsappDeliveryHistory(env,owner);
     return trpcResult([...upcoming, ...failed, ...sentAutomation,...paymentDeliveries,...paymentReviews,...waDeliveries,...await meetingReminderHistory(env,owner)]);
 }
-function mailboxUnreadStatement(env,owner){return env.DB.prepare(`SELECT COUNT(*) AS total FROM agentMailboxEmails m WHERE lower(m.agentEmail)=? AND ${PROFESSIONAL_MAILBOX_SQL} AND m.direction='received' AND m.readAt IS NULL AND m.deletedAt IS NULL AND m.folderId IS NULL`).bind(owner.toLowerCase());}
 async function runProcedure(name, input, request, env, delegation=null, context=null) {
   await accessSchema(env);
   const feature=procedureFeature(name);
