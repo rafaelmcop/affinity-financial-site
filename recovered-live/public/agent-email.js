@@ -100,7 +100,7 @@
     const messageIndex=state.items.findIndex(row=>row.id===item.id);$('mail-previous').disabled=messageIndex<=0;$('mail-next').disabled=messageIndex<0||messageIndex>=state.items.length-1;$('mail-previous').onclick=()=>openMessage(state.items[messageIndex-1].id);$('mail-next').onclick=()=>openMessage(state.items[messageIndex+1].id);
     const back = $('back'); if (back) back.onclick = () => { $('detail').classList.remove('mobile-open'); $('list').classList.remove('mobile-hidden'); };
     $('detail').classList.add('mobile-open'); $('list').classList.add('mobile-hidden'); renderList();
-    if(linked&&item.direction==='received'&&!item.readAt)void api(item.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead',{id:item.id},true).then(()=>{item.readAt=new Date().toISOString();if(summary)summary.readAt=item.readAt;state.lastUnread=Math.max(0,Number(state.lastUnread||0)-1);for(const key of ['unread','side-unread','unified-email-badge']){const badge=$(key);if(badge){badge.textContent=state.lastUnread>99?'99+':String(state.lastUnread);badge.hidden=!state.lastUnread;}}renderList();}).catch(()=>notify('E-mail aberto. Não foi possível marcar como lido; tente novamente depois.','error'));
+    if(linked&&item.direction==='received'&&!item.readAt)void api(item.legacyClientEmail?'agent.markClientEmailRead':'agent.markMailboxRead',{id:item.id},true).then(()=>{item.readAt=new Date().toISOString();if(summary)summary.readAt=item.readAt;if(!item.legacyClientEmail&&state.items.includes(summary)){state.lastUnread=Math.max(0,Number(state.lastUnread||0)-1);document.dispatchEvent(new CustomEvent('affinity-mail-unread-changed',{detail:{unread:state.lastUnread}}));for(const key of ['unread','side-unread','unified-email-badge']){const badge=$(key);if(badge){badge.textContent=state.lastUnread>99?'99+':String(state.lastUnread);badge.hidden=!state.lastUnread;}}}renderList();}).catch(()=>notify('E-mail aberto. Não foi possível marcar como lido; tente novamente depois.','error'));
     if(linked)void import('/email-attachment-links.js?v=4').then(({attachmentLinks})=>{if(version===selectionVersion)$('mail-reader-attachments').innerHTML=attachmentLinks(item);}).catch(()=>{if(version===selectionVersion)notify('Não foi possível carregar os controles dos anexos. O conteúdo do e-mail permanece disponível.','error');});
     else void api('agent.mailboxMessage',{id}).then(full=>{if(version===selectionVersion){if(!full)throw Error('Mensagem indisponível.');return openMessage(id,full);}}).catch(()=>{if(version===selectionVersion)notify('O texto salvo está aberto. Não foi possível carregar a formatação e os anexos; selecione a mensagem novamente para tentar.','error');});
     return true;
@@ -115,6 +115,8 @@
   }
   async function removeVisibleMessage(item){
     const index=state.items.findIndex(row=>row.id===item.id),current=(state.openingId||state.selected?.id)===item.id;
+    if(item.direction==='received'&&!item.readAt&&!item.folderId&&!item.legacyClientEmail){state.lastUnread=Math.max(0,Number(state.lastUnread||0)-1);document.dispatchEvent(new CustomEvent('affinity-mail-unread-changed',{detail:{unread:state.lastUnread}}));}
+    document.dispatchEvent(new Event('affinity-communication-refresh'));
     loadVersion++;state.items=state.items.filter(row=>row.id!==item.id);const next=state.items[index]||state.items[index-1]||state.items[0];
     const listTop=$('list').scrollTop;renderList();$('list').scrollTop=listTop;
     void loadFolders().catch(()=>{});
@@ -131,7 +133,7 @@
     try {
       const data = await api('agent.mailbox', {folder: state.folder, folderId: state.folderId, search: $('search').value});
       if(version!==loadVersion)return;
-      const unreadBefore=Number(data.unread||0);if(state.lastUnread!==null&&unreadBefore>state.lastUnread)playNewEmailSound();state.lastUnread=unreadBefore;
+      const unreadBefore=Number(data.unread||0);if(state.lastUnread!==null&&unreadBefore>state.lastUnread)playNewEmailSound();state.lastUnread=unreadBefore;document.dispatchEvent(new CustomEvent('affinity-mail-unread-changed',{detail:{unread:state.lastUnread}}));
       const priorSelection=state.selected;
       state.items = data.items || [];
       if(priorSelection&&!priorSelection.legacyClientEmail&&!state.items.some(item=>item.id===priorSelection.id)){

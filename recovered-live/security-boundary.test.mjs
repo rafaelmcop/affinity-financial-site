@@ -16,3 +16,5 @@ test('client application access accepts existing private-link reads while writes
  assert.equal(trpcBoundary(new Request(base+'applications.clientSave')).status,405);
  assert.equal(trpcBoundary(new Request(base+'applications.uploadDocument')).status,405);
 });
+
+test('mail routing and communication counters are explicit queries while their writes remain POST-only',()=>{for(const name of ['agent.getMailRouting','agent.getMailForwarding','agent.communicationCounts'])assert.equal(trpcBoundary(req(name)),null);for(const name of ['agent.saveMailRouting','agent.saveMailForwarding','agent.markWhatsappRead'])assert.equal(trpcBoundary(req(name)).status,405);});

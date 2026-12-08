@@ -1,3 +1,4 @@
+import {markWhatsappRead,whatsappUnread} from './communication-counts.js';
 import {forwardingSettings,saveForwarding,forwardIncoming} from './mail-forwarding.js';
 import {routingSettings,saveRouting,relayConfiguredMail} from './assistant-mail-routing.js';
 import {blockedAutomationRecipient,customerEmail,assertAutomationRecipients} from './recipient-domain-policy.js';
@@ -42953,6 +42954,7 @@ async function portalAiDeliveryLog(env,owner){
     const waDeliveries=await whatsappDeliveryHistory(env,owner);
     return trpcResult([...upcoming, ...failed, ...sentAutomation,...paymentDeliveries,...paymentReviews,...waDeliveries,...await meetingReminderHistory(env,owner)]);
 }
+function mailboxUnreadStatement(env,owner){return env.DB.prepare(`SELECT COUNT(*) AS total FROM agentMailboxEmails m WHERE lower(m.agentEmail)=? AND ${PROFESSIONAL_MAILBOX_SQL} AND m.direction='received' AND m.readAt IS NULL AND m.deletedAt IS NULL AND m.folderId IS NULL`).bind(owner.toLowerCase());}
 async function runProcedure(name, input, request, env, delegation=null, context=null) {
   await accessSchema(env);
   const feature=procedureFeature(name);
@@ -43559,7 +43561,7 @@ Detalhes: ${details}` : ""}`;
   if(!globalTestimonialsAllowed(name,accountType))return trpcError("Acesso restrito ao administrador", "FORBIDDEN",403);
   const adminMailboxProcedures = /* @__PURE__ */ new Set([
     "agent.listEmailReviews","agent.getEmailReview","agent.sendEmailReview","agent.deleteEmailReview",
-    "agent.getMailRouting","agent.saveMailRouting","agent.getMailForwarding","agent.saveMailForwarding",
+    "agent.communicationCounts","agent.markWhatsappRead","agent.getMailRouting","agent.saveMailRouting","agent.getMailForwarding","agent.saveMailForwarding",
     "agent.mailbox",
     "agent.mailboxMessage",
     "agent.mailboxFolders",
@@ -44083,7 +44085,7 @@ Detalhes: ${details}` : ""}`;
       env.DB.prepare(
         "SELECT e.id,e.clientId,e.subject,e.body,e.sentAt,c.name AS clientName FROM clientEmails e JOIN crmClients c ON c.id=e.clientId WHERE lower(e.agentEmail)=? AND e.direction='received' AND e.readAt IS NULL AND NOT EXISTS(SELECT 1 FROM agentMailboxEmails notice JOIN agentTasks task ON lower(task.agentEmail)=lower(notice.agentEmail) AND task.title LIKE '[Pagamento '||CAST(notice.imapUid AS TEXT)||']%' WHERE lower(notice.agentEmail)=lower(e.agentEmail) AND notice.externalId=e.externalId AND notice.paymentStatus='attention') ORDER BY e.sentAt DESC LIMIT 10"
       ).bind(owner),
-      env.DB.prepare("SELECT COUNT(*) AS total FROM clientEmails WHERE lower(agentEmail)=? AND direction='received' AND readAt IS NULL").bind(owner),
+      mailboxUnreadStatement(env,owner),
       env.DB.prepare(
         `SELECT COUNT(*) AS total,
         SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active,
@@ -44260,7 +44262,7 @@ Detalhes: ${details}` : ""}`;
     const owner = adminEmail.toLowerCase();
     const permitted=new Set((await userAccess(env,owner)).features);
     if(input.mailOnly===true){
-      const mail=permitted.has('email')?await env.DB.prepare("SELECT COUNT(*) AS total FROM clientEmails WHERE lower(agentEmail)=? AND direction='received' AND readAt IS NULL").bind(owner).first():null;
+      const mail=permitted.has('email')?await mailboxUnreadStatement(env,owner).first():null;
       return trpcResult({newMessages:Number(mail?.total||0)});
     }
     const [clientsQuery, policiesQuery, reviewsQuery, internalQuery, messagesQuery, tasksQuery] = await env.DB.batch([
@@ -44268,7 +44270,7 @@ Detalhes: ${details}` : ""}`;
       env.DB.prepare("SELECT clientId,status,policyNumber,product,issuedAt,premiumAmount,targetPremium,points,coverageAmount,beneficiaries FROM agentPolicies WHERE lower(agentEmail)=?").bind(owner),
       env.DB.prepare("SELECT COUNT(*) AS total FROM testimonials WHERE source='client' AND lower(agentEmail)=? AND agentDecision='pending' AND adminDecision='pending'").bind(owner),
       input.menuOnly===true?env.DB.prepare("SELECT 0 AS total"):env.DB.prepare("SELECT COUNT(*) AS total FROM portalMessages WHERE lower(recipientEmail)=? AND readAt IS NULL AND deletedAt IS NULL").bind(owner),
-      env.DB.prepare("SELECT COUNT(*) AS total FROM clientEmails WHERE lower(agentEmail)=? AND direction='received' AND readAt IS NULL").bind(owner),
+      mailboxUnreadStatement(env,owner),
       input.menuOnly===true?env.DB.prepare("SELECT 0 AS total"):env.DB.prepare("SELECT COUNT(*) AS total FROM agentTasks WHERE lower(agentEmail)=? AND status='pending' AND dueAt IS NOT NULL AND title NOT LIKE '%Revis\xE3o de ap\xF3lice%Flex Life%' AND title NOT LIKE 'Revisar a ap\xF3lice %'").bind(owner)
     ]);
     const clients = clientsQuery.results || [];
@@ -44544,6 +44546,13 @@ Detalhes: ${details}` : ""}`;
       ).bind(clientId, `E-mail enviado: ${subject}`, adminEmail.toLowerCase())
     ]);
     return trpcResult({ success: true });
+  }
+  if(name==='agent.communicationCounts'||name==='agent.markWhatsappRead'){
+    if(delegation||!adminAccess.account?.isActive||adminAccess.account.status!=='approved')return trpcError('Acesso restrito ao agente.','FORBIDDEN',403);
+    const owner=adminEmail.toLowerCase(),features=new Set((await userAccess(env,owner)).features),canWhatsApp=features.has('whatsapp')&&(await whatsappPolicy(env,owner)).mode==='full';
+    if(name==='agent.markWhatsappRead'){if(request.method!=='POST')return trpcError('Use POST.','METHOD_NOT_SUPPORTED',405);if(!canWhatsApp)return trpcError('WhatsApp não liberado.','FORBIDDEN',403);try{return trpcResult(await markWhatsappRead(env,owner,input));}catch(e){if(e.status===400)return trpcError(e.message,'BAD_REQUEST',400);throw e;}}
+    const [mail,wa]=await Promise.allSettled([features.has('email')?mailboxUnreadStatement(env,owner).first():Promise.resolve({total:0}),canWhatsApp?whatsappUnread(env,owner,async action=>{const r=await contactBridge(env,owner,action,'GET',{}, {signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('WhatsApp unavailable');return r.json();}):Promise.resolve(0)]);
+    return trpcResult({email:mail.status==='fulfilled'?Number(mail.value?.total||0):null,whatsapp:wa.status==='fulfilled'?wa.value:null});
   }
   if(name==='agent.getMailForwarding'||name==='agent.saveMailForwarding'){
     if(delegation||!adminAccess.account?.isActive||adminAccess.account.status!=='approved')return trpcError('Somente o agente pode configurar o encaminhamento.','FORBIDDEN',403);
@@ -48405,7 +48414,7 @@ let appsResponse=null;
  if((url.pathname==='/admin'||url.pathname.startsWith('/admin/')||(url.pathname==='/candidaturas.html'&&url.searchParams.get('portal')==='admin'))&&url.pathname!=='/admin/login'&&response.headers.get('content-type')?.includes('text/html'))return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');}}).on('head',{element(el){el.prepend(portalFirstPaint,{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=4"><link rel="stylesheet" href="/portal-mobile.css?v=2"><script src="/portal-mobile.js?v=1" defer></script><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/admin-unified-menu.js?v=22" defer></script><script src="/portal-ai.js?v=20261201-documents" defer></script>',{html:true});}}).transform(response);
  if(url.pathname.startsWith('/afiliados/')&&!['/afiliados/login','/afiliados/registrar'].includes(url.pathname)&&response.headers.get('content-type')?.includes('text/html'))return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');}}).on('head',{element(el){el.prepend(portalFirstPaint,{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=4"><link rel="stylesheet" href="/portal-mobile.css?v=2"><script src="/portal-mobile.js?v=1" defer></script><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/staff-setup-check.js?v=20261114-apps" defer></script><script src="/user-access-menu.js?v=8" defer></script>',{html:true});}}).transform(response);
  if((url.pathname.startsWith('/agentes/')||url.pathname.startsWith('/agent-')||(url.pathname==='/candidaturas.html'&&url.searchParams.get('portal')==='agent'))&&!['/agentes/login','/agentes/registrar'].includes(url.pathname)&&response.headers.get('content-type')?.includes('text/html')){
-  return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');el.setAttribute('data-portal-navigation','agent');}}).on('head',{element(el){el.prepend(portalFirstPaint+'<style>html[data-portal-navigation=agent] :is([data-agent-legacy-menu],aside.side:not(.agent-unified-side),body>nav,.app>.portal){display:none!important}</style>',{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=4"><link rel="stylesheet" href="/portal-mobile.css?v=2"><script src="/portal-mobile.js?v=1" defer></script><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/portal-ai.js?v=20261201-documents" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/agent-team-reply-notices.js?v=1" defer></script><script src="/portal-home-notices.js?v=3" defer></script><script src="/internal-messenger.js?v=20261201-continuity" defer></script><script src="/five-rings-background.js?v=12" defer></script><script src="/five-rings-settings-link.js?v=4" defer></script><link rel="stylesheet" href="/message-channel-icons.css?v=2"><script type="module" src="/portal-interactions.js?v=14"></script><script src="/user-access-menu.js?v=8" defer></script><script src="/agent-upline-required.js?v=2" defer></script><script src="/portal-whatsapp-controls.js?v=3" defer></script><script src="/portal-business.js?v=3" defer></script><script src="/email-setup-reminder.js?v=3" defer></script>',{html:true});el.append('<script src="/agent-unified-menu.js?v=20261203-device" defer></script>',{html:true});}}).on('script[src*="portal-notifications.js"]',{element(el){el.setAttribute('src','/portal-notifications.js?v=6');}}).on('aside.side',{element(el){el.setInnerContent('');}}).on('script[src*="agent-unified-menu.js"]',{element(el){el.setAttribute('src','/agent-unified-menu.js?v=20261203-device');}}).transform(response);
+  return new HTMLRewriter().on('html',{element(el){el.setAttribute('data-agent-theme','light');el.setAttribute('data-portal-navigation','agent');}}).on('head',{element(el){el.prepend(portalFirstPaint+'<style>html[data-portal-navigation=agent] :is([data-agent-legacy-menu],aside.side:not(.agent-unified-side),body>nav,.app>.portal){display:none!important}</style>',{html:true});el.append('<style>html:not([data-feature-access-ready]) .agent-unified-nav{visibility:hidden}</style><link rel="stylesheet" href="/agent-theme.css?v=11"><link rel="stylesheet" href="/portal-navigation.css?v=4"><link rel="stylesheet" href="/portal-mobile.css?v=2"><script src="/portal-mobile.js?v=1" defer></script><link rel="stylesheet" href="/portal-typography.css?v=1"><script src="/portal-ai.js?v=20261201-documents" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/agent-team-reply-notices.js?v=1" defer></script><script src="/portal-home-notices.js?v=3" defer></script><script src="/internal-messenger.js?v=20261201-continuity" defer></script><script src="/five-rings-background.js?v=12" defer></script><script src="/five-rings-settings-link.js?v=4" defer></script><link rel="stylesheet" href="/message-channel-icons.css?v=2"><script type="module" src="/portal-interactions.js?v=14"></script><script src="/user-access-menu.js?v=8" defer></script><script src="/agent-upline-required.js?v=2" defer></script><script src="/portal-whatsapp-controls.js?v=3" defer></script><script src="/portal-business.js?v=3" defer></script><script src="/email-setup-reminder.js?v=3" defer></script>',{html:true});el.append('<script src="/agent-unified-menu.js?v=20261207-counts" defer></script>',{html:true});}}).on('script[src*="portal-notifications.js"]',{element(el){el.setAttribute('src','/portal-notifications.js?v=6');}}).on('aside.side',{element(el){el.setInnerContent('');}}).on('script[src*="agent-unified-menu.js"]',{element(el){el.setAttribute('src','/agent-unified-menu.js?v=20261207-counts');}}).transform(response);
  }
  return response;
 };

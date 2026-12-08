@@ -1,0 +1,9 @@
+export function startMenuCommunicationCounts({read,intervalMs=15000}={}){
+ if(window.affinityCommunicationCounts)return;window.affinityCommunicationCounts=true;
+ read ||= async()=>{const r=await fetch('/api/trpc/agent.communicationCounts?input='+encodeURIComponent(JSON.stringify({json:{}})),{credentials:'same-origin',cache:'no-store'}),p=await r.json();if(!r.ok||p.error)throw Error('Contagem indisponível');return p.result.data.json;};
+ let busy=false,queued=false,generation=0,last={};
+ const apply=values=>{for(const [key,id,label] of [['email','unified-email-badge','E-mails não lidos'],['whatsapp','unified-whatsapp-badge','Mensagens não lidas no WhatsApp']]){if(values[key]===undefined)continue;if(values[key]===null){last[key]=null;const badge=document.getElementById(id);if(badge){badge.hidden=true;badge.textContent='';badge.title='Não foi possível atualizar a contagem.';}continue;}const n=Math.max(0,Math.floor(Number(values[key])||0));last[key]=n;const badge=document.getElementById(id);if(badge){badge.textContent=n>99?'99+':n?String(n):'';badge.hidden=n===0;badge.setAttribute('aria-label',label+': '+n);badge.title=label+': '+n;}}};
+ async function refresh(){if(document.visibilityState==='hidden')return;if(busy){queued=true;generation++;return;}busy=true;const version=++generation;try{const values=await read();if(version===generation)apply(values);}catch{}finally{busy=false;if(queued){queued=false;void refresh();}}}
+ document.addEventListener('affinity-mail-unread-changed',event=>{generation++;apply({email:event.detail?.unread});});
+ document.addEventListener('affinity-communication-refresh',refresh);document.addEventListener('affinity-agent-menu-ready',()=>apply(last));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh()});window.addEventListener('focus',refresh);setInterval(refresh,intervalMs);void refresh();return{refresh};
+}

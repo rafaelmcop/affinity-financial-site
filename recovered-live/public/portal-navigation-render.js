@@ -1,5 +1,5 @@
 import {pageFeature} from './portal-access-rules.js?v=1';
-import {defaultNavigation,navigationCatalog} from './portal-navigation-model.js?v=5';
+import {defaultNavigation,navigationCatalog} from './portal-navigation-model.js?v=6';
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export async function configureAgentNavigation(nav){if(!nav)return;nav.dataset.managedNavigation='true';nav.dataset.menuLoading='true';let allowed=new Set();let config=defaultNavigation,careers=false;const [menu,access,features]=await Promise.allSettled([fetch('/api/portal/navigation',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null),fetch('/api/trpc/careers.access?input=%7B%22json%22%3A%7B%7D%7D',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null),(window.affinityAgentAccessPromise||=fetch('/api/agent/access',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():{features:[]}))]);if(menu.status==='fulfilled'&&menu.value?.items)config=menu.value.items;if(access.status==='fulfilled')careers=access.value?.result?.data?.json?.allowed===true;
  if(features.status==='fulfilled')allowed=new Set(features.value?.features||[]);
