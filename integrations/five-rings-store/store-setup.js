@@ -1,6 +1,12 @@
-chrome.runtime.onInstalled.addListener(details=>{if(details.reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('consent.html')});});
-async function requireStoreConsent(){const consent=await chrome.storage.local.get('affinityDataConsent');if(consent.affinityDataConsent!==true)throw Error('Open the Affinity connector icon and review its data access settings before enabling synchronization.');}
-
+chrome.runtime.onInstalled.addListener(async details=>{
+ const state=await chrome.storage.local.get('affinityDataConsentVersion');
+ if(details.reason==='install'||details.reason==='update'&&state.affinityDataConsentVersion!==2)await chrome.tabs.create({url:chrome.runtime.getURL('consent.html')});
+});
+async function requireStoreConsent(){
+ const state=await chrome.storage.local.get(['affinityDataConsent','affinityDataConsentVersion']);
+ if(state.affinityDataConsent!==true||state.affinityDataConsentVersion!==2)throw Error('Abra o ícone do conector Affinity e aceite o acesso único ao Five Rings e à National Life para sincronizar.');
+}
 async function requireNationalLifeConsent(){
- if(!await chrome.permissions.contains({origins:['https://www.nationallife.com/*']}))throw Error('Abra o ícone da extensão Affinity e clique em Allow National Life access.');
+ await requireStoreConsent();
+ if(!await chrome.permissions.contains({origins:['https://www.nationallife.com/*']}))throw Error('O Chrome ainda não liberou a National Life para esta extensão. Confira a atualização e as permissões do conector em chrome://extensions.');
 }

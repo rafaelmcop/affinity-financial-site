@@ -1,3 +1,4 @@
+import {fiveRingsRunnerRoute} from './five-rings-runner.js';
 import {markWhatsappRead,whatsappUnread} from './communication-counts.js';
 import {forwardingSettings,saveForwarding,forwardIncoming} from './mail-forwarding.js';
 import {routingSettings,saveRouting,relayConfiguredMail} from './assistant-mail-routing.js';
@@ -45489,6 +45490,7 @@ Affinity Financial Consulting`,
   if (name === "agent.deferFiveRingsSession") return trpcResult(await deferFiveRingsSession(env,adminEmail,request));
   if (name === "agent.syncFiveRings") {
     const owner = adminEmail.toLowerCase();
+    if(request.headers.has('x-affinity-sync-owner')&&request.headers.get('x-affinity-sync-owner')!==owner)return trpcError('A conta mudou durante a sincronização.','FORBIDDEN',403);
     const row = await env.DB.prepare(
       "SELECT portalEmail,encryptedPassword,encryptedSession FROM agentFiveRingsConnections WHERE lower(agentEmail)=?"
     ).bind(owner).first();
@@ -48330,8 +48332,9 @@ let appsResponse=null;
  if(request.method==='GET'){
  const destinations={'/agentes/conectar-email':'email','/agentes/conectar-agenda':'calendar','/agentes/configuracoes-agenda':'calendar','/agentes/configuracoes':'','/agentes/pagina-publica':'profile'};
  if(Object.hasOwn(destinations,url.pathname)){const section=destinations[url.pathname],target=new URL(section==='profile'?'/agentes/empresa':'/agentes/apps',url);target.search=url.search;if(section==='profile')target.hash='public-profile-settings';else target.hash=section||url.hash;return Response.redirect(target,302);}
- if(url.pathname==='/agentes/apps'){const email=await getAdminEmail(request,env),access=email?await getAdminAccess(email,env):null;if(!access?.account?.isActive||access.account.status!=='approved')return Response.redirect(new URL('/agentes/login',url),302);appsResponse=await env.ASSETS.fetch(new Request(new URL('/agent-apps.html',url),request));const nlgAllowed=await nlgBrowserAllowed(env,access.account);appsResponse=new HTMLRewriter().on('#nlg-pilot',{element(el){if(nlgAllowed)el.removeAttribute('hidden');else el.remove();}}).on('#nlg-pilot-download',{element(el){if(!isNlgPilotAccount(access.account))el.remove();}}).transform(appsResponse);}
+ if(url.pathname==='/agentes/apps'){const email=await getAdminEmail(request,env),access=email?await getAdminAccess(email,env):null;if(!access?.account?.isActive||access.account.status!=='approved')return Response.redirect(new URL('/agentes/login',url),302);appsResponse=await env.ASSETS.fetch(new Request(new URL('/agent-apps.html',url),request));const nlgAllowed=await nlgBrowserAllowed(env,access.account);appsResponse=new HTMLRewriter().on('#nlg-pilot',{element(el){el.removeAttribute('hidden');if(!nlgAllowed)el.setInnerContent('<summary>National Life · sincronização <span class="app-state">Não liberada</span></summary><p>O botão Five Rings atualiza somente o Five Rings. Para sincronizar a National Life, o Admin precisa liberar essa integração para sua conta e cadastrar seu número de agente NLG.</p>',{html:true});}}).on('#nlg-pilot-download',{element(el){if(!isNlgPilotAccount(access.account))el.remove();}}).transform(appsResponse);}
  }
+ const backgroundRunner=await fiveRingsRunnerRoute(request,env,async()=>{const email=await getAdminEmail(request,env);if(!email)return 'login';const access=await getAdminAccess(email,env);return Boolean(access.account?.isActive&&access.account.status==='approved'&&await hasFeature(env,email,'five_rings'));});if(backgroundRunner)return secureResponse(backgroundRunner,{privateData:true});
  if(request.method==='GET'&&url.pathname==='/agent-five-rings-sync.html'){const target=new URL('/agentes/apps',url);target.search=url.search;target.hash='five-rings';return Response.redirect(target,302);}
  const photoResponse=await profilePhotoRoute(request,env,{email:getAdminEmail,access:getAdminAccess,personalPage:async owner=>{await ensureCalendlyTables(env);return ensureAgentPersonalPage(env,owner,{publish:await hasFeature(env,owner,'public_profile')});},send:options=>sendEmail(env,options)});if(photoResponse)return secureResponse(photoResponse,{privateData:true});
  const testimonialThumbnail=await testimonialThumbnailRoute(request,env);if(testimonialThumbnail)return testimonialThumbnail;

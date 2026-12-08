@@ -1,14 +1,15 @@
-(async()=>{const field=document.getElementById('agree'),status=document.getElementById('status');field.checked=(await chrome.storage.local.get('affinityDataConsent')).affinityDataConsent===true;document.getElementById('save').onclick=async()=>{await chrome.storage.local.set({affinityDataConsent:field.checked});if(!field.checked)await chrome.storage.session.remove('affinity-five-rings-checkpoint');status.textContent=field.checked?'Synchronization enabled. Return to your Affinity portal to connect your account.':'New synchronization jobs are disabled.';};})();
-
-const nationalLifeHosts={origins:['https://www.nationallife.com/*']};
-const nationalLifeStatus=document.getElementById('national-life-access-status');
-async function showNationalLifeAccess(){
- const enabled=await chrome.permissions.contains(nationalLifeHosts);
- nationalLifeStatus.textContent=enabled?'Browser access enabled. Your Affinity administrator must also release this feature.':'Browser access has not been enabled.';
-}
-document.getElementById('national-life-enable').onclick=async()=>{
- try{await chrome.permissions.request(nationalLifeHosts);await showNationalLifeAccess();}
- catch{nationalLifeStatus.textContent='Could not enable National Life access.';}
-};
-document.getElementById('national-life-disable').onclick=async()=>{await chrome.permissions.remove(nationalLifeHosts);await showNationalLifeAccess();};
-void showNationalLifeAccess();
+(async()=>{
+ const field=document.getElementById('agree'),status=document.getElementById('status'),save=document.getElementById('save');
+ const current=await chrome.storage.local.get(['affinityDataConsent','affinityDataConsentVersion']);
+ field.checked=current.affinityDataConsent===true&&current.affinityDataConsentVersion===2;
+ save.onclick=async()=>{
+  save.disabled=true;
+  try{
+   if(field.checked&&!await chrome.permissions.contains({origins:['https://portal.fiveringsfinancial.com/*','https://www.nationallife.com/*','https://www.affinityfc.org/*','https://portal.affinityfc.org/*']}))throw Error('Permita no Chrome o acesso do conector aos sites indicados na instalação ou atualização. Depois salve sua escolha aqui.');
+   await chrome.storage.local.set({affinityDataConsent:field.checked,affinityDataConsentVersion:2});
+   if(!field.checked)await chrome.storage.session?.remove(['affinity-five-rings-checkpoint','affinity-five-rings-checkpoint:regular','affinity-five-rings-checkpoint:incognito']);
+   status.textContent=field.checked?'Acesso ao Five Rings e à National Life habilitado. Volte ao portal Affinity para sincronizar.':'Novas sincronizações desativadas.';
+  }catch(error){status.textContent=error.message||'Não foi possível salvar sua escolha.';}
+  finally{save.disabled=false;}
+ };
+})();

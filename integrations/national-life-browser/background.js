@@ -8,6 +8,7 @@ const listPath = '/agent/book-of-business/inforce-book/all-clients/all-clients-a
 const origins = ['https://www.affinityfc.org', 'https://portal.affinityfc.org', 'https://affinityfc.org'];
 
 async function runOn(tab, func, ...args) {
+  if(func===affinityRequest&&typeof carrierPortalNlgRequest==='function')return carrierPortalNlgRequest(tab,args[0],args[1],args[2]||job?.owner);
   let timer;
   try {
     const [reply] = await Promise.race([
@@ -438,6 +439,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     (async()=>{
       if(typeof requireStoreConsent==='function')await requireStoreConsent();
       if(typeof requireNationalLifeConsent==='function')await requireNationalLifeConsent();
+      if(typeof carrierPortalNlgRequest==='function'){startJob(tab,url,reply,false,String(message.owner||''));return;}
       const reader=await chrome.tabs.create({url:url.origin+'/carrier-sync-runner.html',active:false,windowId:tab.windowId});
       try{
         for(let i=0;i<80;i++){

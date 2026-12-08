@@ -78,10 +78,11 @@ async function collectSnapshot(message,job){
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(message.action==='readProgress'){const job=activeReaders.get(sender.tab?.id);if(!job||!sender.tab?.url?.startsWith(base+'/')||!['dashboard','clients','policies','details','agents'].includes(message.progress?.stage))return;job.progress={stage:message.progress.stage,processed:Math.max(0,Math.min(20000,Number(message.progress.processed)||0)),total:Math.max(0,Math.min(20000,Number(message.progress.total)||0))};reply({ok:true});return;}
  let origin;try{origin=new URL(sender.tab?.url).origin;}catch{return;}
- if(!affinityOrigins.has(origin)||Boolean(sender.tab.incognito)!==privateContext||!['open','collectStart','collectStatus','ping','backgroundStart','backgroundFinish'].includes(message.action))return;
+ if(!affinityOrigins.has(origin)||Boolean(sender.tab.incognito)!==privateContext||!['open','collectStart','collectStatus','ping','backgroundStart','backgroundFinish','backgroundStatus'].includes(message.action))return;
  (async()=>{
   for(const [id,job]of jobs)if(Date.now()-job.started>600000)jobs.delete(id);
-  if(message.action==='ping')return {ok:true,version:chrome.runtime.getManifest().version};
+  if(message.action==='ping')return {ok:true,version:chrome.runtime.getManifest().version,backgroundOwned:typeof startFiveRingsCarrierTask==='function'};
+  if(message.action==='backgroundStatus'){if(typeof fiveRingsCarrierStatus!=='function')throw Error('Atualize o conector para acompanhar o progresso.');return await fiveRingsCarrierStatus(message,sender,origin);}
   if(message.action==='backgroundFinish'){
    const task=[...backgroundTasks.values()].find(t=>t.tab===sender.tab.id);
    if(!task)throw Error('Tarefa não encontrada.');
@@ -89,6 +90,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    await chrome.tabs.remove(task.tab).catch(()=>{});return {ok:true};
   }
   if(message.action==='backgroundStart'){
+   if(typeof startFiveRingsCarrierTask==='function')return await startFiveRingsCarrierTask(message,sender,origin);
    const owner=String(message.owner||'').trim().toLowerCase(),taskKey=origin+'|'+owner;if(!owner)throw Error('Entre novamente no portal.');
    const existing=backgroundTasks.get(taskKey);
    if(existing&&!existing.finished){const current=await chrome.tabs.get(existing.tab).catch(()=>null);if(!current||!(current.url&&new URL(current.url).origin===origin&&new URL(current.url).pathname==='/agent-five-rings-sync.html'&&Boolean(current.incognito)===privateContext)||Date.now()-existing.started>480000){existing.finished=Date.now();existing.error='A leitura foi interrompida. Verifique sua conexão Five Rings.';if(current)await chrome.tabs.remove(existing.tab).catch(()=>{});}}

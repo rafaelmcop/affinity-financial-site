@@ -1,8 +1,8 @@
 (()=>{let pending=false;
 async function send(message){return await chrome.runtime.sendMessage(message);}
 window.addEventListener('message',async event=>{
- if(event.source!==window||!['https://www.affinityfc.org','https://portal.affinityfc.org'].includes(event.origin)||event.origin!==location.origin||event.data?.type!=='affinity-five-rings-request'||typeof event.data.id!=='string'||!['open','collect','ping','backgroundStart','backgroundFinish'].includes(event.data.action)||pending)return;
- pending=true;const id=event.data.id;
+ if(event.source!==window||!['https://www.affinityfc.org','https://portal.affinityfc.org'].includes(event.origin)||event.origin!==location.origin||event.data?.type!=='affinity-five-rings-request'||typeof event.data.id!=='string'||!['open','collect','ping','backgroundStart','backgroundFinish','backgroundStatus'].includes(event.data.action)||pending&&event.data.action==='collect')return;
+ const collecting=event.data.action==='collect';if(collecting)pending=true;const id=event.data.id;
  try{
   let result;
   if(event.data.action==='collect'){
@@ -11,5 +11,5 @@ window.addEventListener('message',async event=>{
   }else result=await send({action:event.data.action,owner:event.data.owner,error:event.data.error,requested:event.data.requested===true,manualConfirmed:event.data.manualConfirmed===true});
   window.postMessage({type:'affinity-five-rings-response',id,result},location.origin);
  }catch{window.postMessage({type:'affinity-five-rings-response',id,result:{ok:false,error:'O navegador interrompeu a leitura. Recarregue a Affinity e tente novamente.'}},location.origin);}
- finally{pending=false;}
+ finally{if(collecting)pending=false;}
 });})();
