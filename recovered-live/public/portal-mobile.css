@@ -1,0 +1,63 @@
+/* Shared phone/tablet layout. Desktop rules and access permissions remain in their own modules. */
+.portal-table-scroll{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.agent-menu-backdrop{display:none!important}
+@media(max-width:899px){
+ html[data-agent-theme]{scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+ html[data-agent-theme] body{min-width:0;overflow-wrap:break-word;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ html[data-agent-theme] :is(main,.main,.board-main,.unified-main){min-width:0;max-width:100%;box-sizing:border-box}
+ html[data-agent-theme] :is(input,select,textarea){font-size:16px!important;max-width:100%;min-width:0;box-sizing:border-box}
+ html[data-agent-theme] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,button,.button,[role=button]){min-height:44px;touch-action:manipulation}
+ html[data-agent-theme] :is(input[type=checkbox],input[type=radio]){width:20px;height:20px;flex-shrink:0;vertical-align:middle}
+ html[data-agent-theme] :is(.actions,.toolbar,.board-tools,.crm-view-tools){flex-wrap:wrap;min-width:0}
+ html[data-agent-theme] :is(.actions,.toolbar,.board-tools)>*{max-width:100%;min-width:0}
+ html[data-agent-theme] :is(img,video,canvas){max-width:100%}
+ html[data-agent-theme] :is(dialog,.board-dialog,.dialog,[role=dialog]){box-sizing:border-box;max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 24px - env(safe-area-inset-bottom,0px))!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ html[data-agent-theme] dialog{width:min(680px,calc(100vw - 24px));padding:18px}
+ html[data-agent-theme] .modal{z-index:2000!important;padding:12px!important;overflow:auto;align-items:start;padding-top:max(12px,env(safe-area-inset-top,0px))!important}
+ html[data-agent-theme] .modal>.dialog{width:100%!important;margin:auto;padding:18px!important}
+ html[data-agent-theme] body:has(dialog[open],.modal.open) :is(.agent-account-menu,#portal-ai-toolbar,#portal-notifications,[data-affinity-messenger]>.im-launch){visibility:hidden}
+ html[data-agent-theme] .detail.mobile-open{z-index:1000!important;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+ html[data-agent-theme] .portal-table-scroll table{min-width:600px;width:100%}
+ html[data-agent-theme] .portal-table-scroll:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+ html body .agent-unified-side{position:sticky!important;top:0!important;z-index:140!important;max-height:80px;overflow:visible!important;padding-top:max(12px,env(safe-area-inset-top,0px))!important;padding-bottom:12px!important}
+ html body .agent-menu-toggle{min-width:44px;min-height:44px;padding:8px!important}
+ html body .agent-unified-nav{position:fixed;top:80px;left:0;bottom:0;width:min(340px,calc(100vw - 40px))!important;margin:0!important;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;background:var(--agent-surface,#fff)!important;box-shadow:8px 0 28px #10223830;z-index:2}
+ html body .agent-unified-side.menu-open .agent-menu-backdrop{display:block!important;position:fixed;inset:80px 0 0;width:100%;height:auto;border:0;border-radius:0;background:#10223866!important;z-index:1}
+ html.portal-menu-open{overflow:hidden}
+ html[data-agent-theme] #portal-ai-toolbar{top:auto!important;right:66px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;width:44px;height:44px}
+ html[data-agent-theme] #portal-notifications{top:auto!important;right:12px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;z-index:175!important}
+ html[data-agent-theme] #portal-notifications>button{width:44px!important;height:44px!important}
+ html[data-agent-theme] [data-affinity-messenger] .im-launch{top:auto!important;right:120px!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;width:44px;height:44px}
+ html[data-agent-theme] #portal-notification-panel{top:auto!important;right:0!important;bottom:56px;max-height:calc(100dvh - 160px)!important;width:min(370px,calc(100vw - 24px))!important}
+ html[data-agent-theme] #portal-ai-panel{top:12px!important;right:12px!important;bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;width:calc(100vw - 24px)!important;height:auto!important;max-height:calc(100dvh - 96px)!important}
+ html[data-agent-theme] [data-affinity-messenger] .im-panel{right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 16px - env(safe-area-inset-bottom,0px));max-width:calc(100vw - 16px)}
+ html body #board{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+ html body #board .board-column{scroll-snap-align:start;flex-basis:min(280px,calc(100vw - 48px));width:min(280px,calc(100vw - 48px))}
+}
+@media(max-width:600px){
+ html[data-agent-theme] :is(.form-grid,.crm-filter-grid){grid-template-columns:minmax(0,1fr)!important}
+ html[data-agent-theme] :is(main,.main,.board-main,.unified-main){padding-left:12px!important;padding-right:12px!important}
+ html[data-agent-theme] .app-card{padding:16px 12px}
+ html[data-agent-theme] .wa-connection .actions{display:grid;grid-template-columns:1fr;width:100%}
+ html[data-agent-theme] .app-card>summary{flex-wrap:wrap;gap:8px}
+ html[data-agent-theme] .app-card .app-state{margin-left:0}
+ html[data-agent-theme] :is(.board-tools,.crm-view-tools)>:is(input,select){width:100%;max-width:none}
+}
+@media(max-width:375px){html body .agent-unified-side :is(.agent-brand-button,.agent-brand){width:140px!important;flex-basis:140px!important}html body .agent-unified-side .agent-company-logo{width:140px!important}}
+@media(max-width:899px){
+ html[data-agent-theme] body:has(#portal-ai-toolbar:not([hidden]),#portal-notifications:not([hidden]),[data-affinity-messenger] .im-launch)::after{content:'';position:fixed;inset:auto 0 0;height:calc(72px + env(safe-area-inset-bottom,0px));background:var(--agent-surface,#fff);border-top:1px solid var(--agent-border,#cbd7e1);z-index:160;pointer-events:none}
+ html[data-agent-theme] [data-affinity-messenger] .im-launch{z-index:175!important}
+ html[data-agent-theme] [data-affinity-messenger] .im-panel{z-index:3000!important}
+ html[data-agent-theme] :is(#root,#__next) .overflow-x-auto{min-width:0;max-width:100%;-webkit-overflow-scrolling:touch}
+}
+@media(max-width:600px){html[data-agent-theme] :is(#root,#__next) :is(.grid-cols-2,.grid-cols-3,.grid-cols-4,.grid-cols-6){grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:899px){html[data-agent-theme] :is(.column-menu-trigger,button[aria-label]:not(.chip):not(.holiday-name)){min-width:44px}html body .column-popover{max-height:calc(100dvh - 16px);overflow:auto}html body .column-popover button{min-height:44px}}
+@media(max-width:899px){
+ html[data-agent-theme] :is(dialog,.board-dialog,.dialog,[role=dialog]){max-height:calc(var(--portal-mobile-visual-height,100dvh) - 24px - env(safe-area-inset-bottom,0px))!important}
+ html[data-agent-theme] #portal-ai-panel{top:calc(var(--portal-mobile-visual-top,0px) + 12px)!important;bottom:auto!important;height:calc(var(--portal-mobile-visual-height,100dvh) - 96px)!important;max-height:calc(var(--portal-mobile-visual-height,100dvh) - 96px)!important}
+ html[data-agent-theme] [data-affinity-messenger] .im-panel{top:calc(var(--portal-mobile-visual-top,0px) + 8px)!important;bottom:auto!important;height:calc(var(--portal-mobile-visual-height,100dvh) - 16px - env(safe-area-inset-bottom,0px))!important;max-height:calc(var(--portal-mobile-visual-height,100dvh) - 16px - env(safe-area-inset-bottom,0px))!important}
+ html.portal-keyboard-open body::after{display:none}html.portal-keyboard-open :is(#portal-ai-toolbar,#portal-notifications,[data-affinity-messenger] .im-launch){visibility:hidden}
+}
+/* A wide tablet or a touch laptop keeps the wide layout but gets touch-sized controls. */
+html[data-device-type=tablet] :is(input,select,textarea),html[data-device-input=touch] :is(input,select,textarea),html[data-device-input=hybrid] :is(input,select,textarea){font-size:16px!important}
+html:is([data-device-type=tablet],[data-device-input=touch],[data-device-input=hybrid]) :is(button,.button,select,input:not([type=checkbox]):not([type=radio]):not([type=range])){min-height:44px;touch-action:manipulation}
