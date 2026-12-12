@@ -28,7 +28,8 @@ safari_output=sys.argv[2]
 if safari_output:
  manifest.pop('minimum_chrome_version',None)
  manifest.pop('incognito',None)
- manifest['background']={'scripts':['store-setup.js','carrier-background.js','national-life-background.js','background.js']}
+ manifest['background']={'scripts':['store-setup.js','carrier-background.js','national-life-background.js','background.js'],'persistent':False}
+ files['national-life-background.js']=b'(()=>{\n'+(nlg/'surface.js').read_bytes()+b'\n'+(nlg/'surface-mobile.js').read_bytes()+b'\n'+(nlg/'background.js').read_bytes().replace(b'createNationalLifeSurface(',b'createNationalLifeMobileSurface(')+b'\n})();\n'
  files['manifest.json']=json.dumps(manifest,indent=2).encode()
  files['background.js']=files['background.js'].split(b'\n',1)[1]
  files['affinity.js']+=b'''
