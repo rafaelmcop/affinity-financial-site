@@ -338,8 +338,13 @@ function describeApplicationParent(row,parent,feminine=false){
       opt.body = JSON.stringify({ json: input });
     } else
       url += `?input=${encodeURIComponent(JSON.stringify({ json: input }))}`;
-    const r = await fetch(url, opt),
-      text = await r.text();
+    let r,text;
+    const controller=!mutation?new AbortController():null;
+    const timer=controller?setTimeout(()=>controller.abort(),20000):null;
+    if(controller){opt.signal=controller.signal;opt.cache="no-store";}
+    try{r=await fetch(url,opt);text=await r.text();}
+    catch(error){if(error.name==='AbortError')throw Error('A conexão demorou para responder. Tente carregar novamente.');throw error;}
+    finally{if(timer!==null)clearTimeout(timer);}
     let p;
     try {
       p = JSON.parse(text);
@@ -1487,7 +1492,12 @@ function describeApplicationParent(row,parent,feminine=false){
       render();
     } catch (e) {
       if (/agente|acesso/i.test(e.message)) location.href = "/agentes/login";
-      else notice(e.message, true);
+      else {
+        notice('Não foi possível carregar as aplicações. '+e.message, true);
+        const message=document.createElement('p');message.textContent='Não foi possível carregar a lista. Suas fichas continuam salvas.';
+        const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.onclick=()=>{retry.disabled=true;notice('');void load();};
+        $("list").replaceChildren(message,retry);
+      }
     }
   }
   function showSaveStatus(message, error = false) {

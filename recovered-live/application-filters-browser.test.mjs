@@ -9,5 +9,7 @@ test('application filters use creation date by default and combine name, date ra
  await page.$eval('#application-date-from',el=>{el.value='2026-12-12';el.dispatchEvent(new Event('change'));});assert.deepEqual(await ids(),[]);assert.match(await page.$eval('#list',el=>el.textContent),/data final/);
  await page.click('#application-search-clear');await page.select('#application-sort','desc');await page.tap('[data-tab="completed"]');assert.deepEqual(await ids(),[5,4]);
  await page.setViewport({width:390,height:844});assert.equal(await page.$eval('#application-sort',el=>getComputedStyle(el).display==='none'),false);assert.deepEqual(errors,[]);assert.equal(writes,0);
+ let fail=true;await page.setRequestInterception(true);page.on('request',req=>{if(fail&&req.url().includes('agent.listApplications')){fail=false;void req.abort();}else void req.continue();});
+ await page.reload();await page.waitForSelector('#list button');assert.match(await page.$eval('#list',el=>el.textContent),/continuam salvas/);await page.tap('#list button');await page.waitForSelector('[data-edit]');assert.deepEqual(await ids(),[3,2,1]);assert.equal(writes,0);
  }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
