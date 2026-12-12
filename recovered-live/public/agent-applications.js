@@ -1384,17 +1384,24 @@ function describeApplicationParent(row,parent,feminine=false){
     );
     const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     const query=normalize($("application-search")?.value),phoneQuery=/^[+\d\s().-]+$/.test(query)?query.replace(/\D/g,''):'';
-    const data=categoryRows.filter(row=>!query||[row.clientName,row.clientEmail].some(value=>normalize(value).includes(query))||(phoneQuery.length>0&&String(row.clientPhone||'').replace(/\D/g,'').includes(phoneQuery)));
+    const from=$("application-date-from")?.value||'',to=$("application-date-to")?.value||'';
+    const createdTime=row=>{const raw=String(row.createdAt||'');const time=Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:/.test(raw)?raw.replace(' ','T')+'Z':raw);return Number.isFinite(time)?time:0;};
+    const createdDay=row=>String(row.applicationDate||row.createdAt||'').slice(0,10);
+    const direction=$("application-sort")?.value==='asc'?1:-1;
+    const invalidPeriod=!!(from&&to&&from>to);
+    const data=categoryRows.filter(row=>(!query||[row.clientName,row.clientEmail].some(value=>normalize(value).includes(query))||(phoneQuery.length>0&&String(row.clientPhone||'').replace(/\D/g,'').includes(phoneQuery)))&&(!from||createdDay(row)>=from)&&(!to||!!createdDay(row)&&createdDay(row)<=to))
+      .sort((a,b)=>direction*(createdTime(a)-createdTime(b)||Number(a.id)-Number(b.id)));
+    $("application-date-to")?.setCustomValidity(invalidPeriod?'A data final deve ser igual ou posterior à data inicial.':'');
     if($("application-search-count"))$("application-search-count").textContent=data.length+' de '+categoryRows.length+' aplicação(ões)';
-    if($("application-search-clear"))$("application-search-clear").hidden=!query;
+    if($("application-search-clear"))$("application-search-clear").hidden=!(query||from||to);
     $("list").innerHTML = data.length
       ? data
           .map(
             r =>
-              `<article class="application"><div class="toolbar"><div><strong>${esc(r.clientName || "Rascunho sem nome")}</strong><div class="muted">${esc(r.clientEmail || "E-mail não informado")}</div>${r.serviceDate ? `<div class="muted">Atendimento inicial: ${esc(usDate(r.serviceDate))}</div>` : ""}</div><span class="pill">${r.status === "draft" ? "Em andamento" : "Concluída · aguardando apólice"}</span></div>${r.status === "submitted" ? `<div class="application-summary"><div><small>Telefone</small><strong>${esc(formatPhone(r.clientPhone) || "Não informado")}</strong></div><div><small>Produto</small><strong>${esc(r.productInterest || "Não informado")}</strong></div><div><small>Target premium anual</small><strong>${esc(usd(Number(r.targetPremium || 0) || currencyNumber(r.premiumBudget) * 12) || "$0.00")}</strong></div></div>` : ""}${r.retention?`<p class="application-retention" role="status" style="padding:12px;border:1px solid #b98b26;border-radius:8px;background:#fff6db;color:#14233b">${esc(r.retention.label)} · Restam ${Number(r.retention.daysRemaining)} dia(s). Exclusão prevista: ${esc(new Date(r.retention.expiresAt).toLocaleString('pt-BR',{timeZone:'America/New_York'}))}.</p>`:""}<div class="actions"><button data-access-feature="application_create" data-edit="${r.id}">Alterar</button><button data-pdf="${r.id}">Gerar PDF</button><button data-access-feature="application_create" data-license="${r.id}">Submetida sob outra licença</button>${r.status === "draft" && r.clientToken ? `<button data-share="${r.id}">Link privado do cliente</button>` : ""}<button data-delete-request="${r.id}" ${Number(r.deletionPending) ? "disabled" : ""}>${Number(r.deletionPending) ? "Exclusão aguardando análise" : "Excluir ou solicitar exclusão"}</button>${r.status === "draft" ? `<button data-access-feature="application_create" class="primary" data-submit="${r.id}">Concluir aplicação</button>` : ""}</div></article>`
+              `<article class="application"><div class="toolbar"><div><strong>${esc(r.clientName || "Rascunho sem nome")}</strong><div class="muted">${esc(r.clientEmail || "E-mail não informado")}</div>${r.createdAt ? `<div class="muted">Criada em: ${esc(usDate(r.applicationDate||String(r.createdAt).slice(0,10)))}</div>` : ""}${r.serviceDate ? `<div class="muted">Atendimento inicial: ${esc(usDate(r.serviceDate))}</div>` : ""}</div><span class="pill">${r.status === "draft" ? "Em andamento" : "Concluída · aguardando apólice"}</span></div>${r.status === "submitted" ? `<div class="application-summary"><div><small>Telefone</small><strong>${esc(formatPhone(r.clientPhone) || "Não informado")}</strong></div><div><small>Produto</small><strong>${esc(r.productInterest || "Não informado")}</strong></div><div><small>Target premium anual</small><strong>${esc(usd(Number(r.targetPremium || 0) || currencyNumber(r.premiumBudget) * 12) || "$0.00")}</strong></div></div>` : ""}${r.retention?`<p class="application-retention" role="status" style="padding:12px;border:1px solid #b98b26;border-radius:8px;background:#fff6db;color:#14233b">${esc(r.retention.label)} · Restam ${Number(r.retention.daysRemaining)} dia(s). Exclusão prevista: ${esc(new Date(r.retention.expiresAt).toLocaleString('pt-BR',{timeZone:'America/New_York'}))}.</p>`:""}<div class="actions"><button data-access-feature="application_create" data-edit="${r.id}">Alterar</button><button data-pdf="${r.id}">Gerar PDF</button><button data-access-feature="application_create" data-license="${r.id}">Submetida sob outra licença</button>${r.status === "draft" && r.clientToken ? `<button data-share="${r.id}">Link privado do cliente</button>` : ""}<button data-delete-request="${r.id}" ${Number(r.deletionPending) ? "disabled" : ""}>${Number(r.deletionPending) ? "Exclusão aguardando análise" : "Excluir ou solicitar exclusão"}</button>${r.status === "draft" ? `<button data-access-feature="application_create" class="primary" data-submit="${r.id}">Concluir aplicação</button>` : ""}</div></article>`
           )
           .join("")
-      : '<div class="empty">'+(query?'Nenhuma aplicação encontrada para esta busca.':'Nenhuma aplicação nesta categoria.')+'</div>';
+      : '<div class="empty">'+(invalidPeriod?'A data final deve ser igual ou posterior à data inicial.':query||from||to?'Nenhuma aplicação encontrada para estes filtros.':'Nenhuma aplicação nesta categoria.')+'</div>';
     document
       .querySelectorAll("[data-edit]")
       .forEach(
@@ -1531,7 +1538,8 @@ function describeApplicationParent(row,parent,feminine=false){
     }
   }
   $("application-search")?.addEventListener('input',render);
-  $("application-search-clear")?.addEventListener('click',()=>{$("application-search").value='';render();$("application-search").focus();});
+  for(const id of ['application-date-from','application-date-to','application-sort'])$(id)?.addEventListener('change',render);
+  $("application-search-clear")?.addEventListener('click',()=>{$("application-search").value='';$("application-date-from").value='';$("application-date-to").value='';render();$("application-search").focus();});
   $("new").onclick = () => { location.href="/agent-applications?nova=1"; };
   $("cancel").onclick = () => { if(newApplicationView) location.href="/agentes/dashboard"; else $("form-card").classList.add("hidden"); };
   inputs.forEach(el => {
