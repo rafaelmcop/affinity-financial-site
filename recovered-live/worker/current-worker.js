@@ -43733,6 +43733,23 @@ Detalhes: ${details}` : ""}`;
     if(!assistantSender&&(sendMeetingEmail||sendMeetingWhatsapp)&&!await hasFeature(env,owner,sendMeetingWhatsapp?'whatsapp':'email'))return trpcError('Esta função aguarda liberação pelo Admin.','FORBIDDEN',403);
     if(!allowsMeetingCopies(template))input.jointSend=undefined;
     if(input.jointSend){try{const recipients=copyRecipients(input.jointSend);if(!assistantSender&&recipients.some(r=>r.selected)&&!await hasFeature(env,owner,'whatsapp'))throw Error('WhatsApp aguarda liberação pelo Admin.');}catch(error){return trpcError(error.message);}}
+    if((input.copiesOnly===true||input.clientPhone!==undefined)&&!/^[a-f0-9-]{36}$/.test(String(input.requestId||'')))return trpcError('Identificador de envio inválido.');
+    if(input.copiesOnly===true){
+      if(!sendMeetingWhatsapp||input.confirmed!==true||!allowsMeetingCopies(template))return trpcError('Selecione Primeira ou Segunda chamada e confirme o envio somente para a equipe.');
+      const selected=copyRecipients(input.jointSend||[]).filter(r=>r.selected);if(!selected.length)return trpcError('Selecione sua assistente no envio conjunto.');
+      const linked=meeting.clientId?await env.DB.prepare('SELECT id FROM crmClients WHERE id=? AND lower(assignedAdminEmail)=?').bind(Number(meeting.clientId),owner).first():null;
+      const jointResults=await sendMeetingCopies(env,owner,{...meeting,clientId:linked?.id||0},{...input,jointSend:selected},transport);
+      return trpcResult({success:jointResults.every(r=>r.status==='sent'),copiesOnly:true,jointResults});
+    }
+    let suppliedPhone='';
+    if((sendMeetingEmail||sendMeetingWhatsapp)&&input.clientPhone!==undefined){
+      if(input.confirmed!==true)return trpcError('Confirme o envio antes de salvar o telefone.');
+      suppliedPhone=String(input.clientPhone||'').replace(/\D/g,'');if(suppliedPhone.length===10)suppliedPhone='1'+suppliedPhone;
+      if(!/^[1-9]\d{7,14}$/.test(suppliedPhone))return trpcError('Informe um telefone válido com código do país e DDD.');
+      let existingPhone=String(meeting.inviteePhone||'').replace(/\D/g,'');if(existingPhone.length===10)existingPhone='1'+existingPhone;
+      if(existingPhone&&existingPhone!==suppliedPhone)return trpcError('O compromisso já possui outro telefone. Altere o número pela ficha do cliente.');
+      meeting.inviteePhone=suppliedPhone;
+    }
     let attachments=[];
     if(sendMeetingEmail||sendMeetingWhatsapp){try{attachments=parseMailAttachments(input.attachments);if(sendMeetingWhatsapp){for(const file of attachments){const ext=file.filename.split('.').pop().toLowerCase(),types={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel'};if(!types[ext])throw Error('Para WhatsApp use PDF, imagens ou planilhas.');file.contentType=types[ext];}}}catch(e){return trpcError(e.message);}}
     if (sendMeetingEmail && !validEmail(String(meeting.inviteeEmail || ""))) return trpcError("Este compromisso n\xE3o possui e-mail v\xE1lido");
@@ -43746,6 +43763,10 @@ Detalhes: ${details}` : ""}`;
         clientId = Number(inserted.meta.last_row_id);
       } else clientId = Number(client.id);
       await env.DB.prepare("UPDATE calendlyMeetings SET clientId=?,updatedAt=CURRENT_TIMESTAMP WHERE id=?").bind(clientId, meetingId).run();
+    }
+    if(suppliedPhone){
+      await env.DB.prepare('UPDATE calendlyMeetings SET inviteePhone=?,updatedAt=CURRENT_TIMESTAMP WHERE id=? AND lower(agentEmail)=?').bind(suppliedPhone,meetingId,owner).run();
+      await env.DB.prepare("UPDATE crmClients SET phone=CASE WHEN coalesce(phone,'')='' THEN ? ELSE phone END,whatsapp=CASE WHEN coalesce(whatsapp,'')='' THEN ? ELSE whatsapp END WHERE id=? AND lower(assignedAdminEmail)=?").bind(suppliedPhone,suppliedPhone,clientId,owner).run();
     }
     if (openClient) return trpcResult({ success: true, clientId });
     const afterConfirmed=async(channel)=>{try{await confirmedCommunicationProgress(env,owner,{...meeting,clientId},{...input,channel},delegation?.actorEmail||owner);}catch{console.error('crm_communication_progress_pending');}if(channel==='whatsapp'&&String(template).toLowerCase().includes('proposta'))queueProposalDocuments(owner,clientId,input.requestId,attachments);};
