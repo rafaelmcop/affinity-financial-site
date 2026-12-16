@@ -43733,6 +43733,7 @@ Detalhes: ${details}` : ""}`;
     if(!assistantSender&&(sendMeetingEmail||sendMeetingWhatsapp)&&!await hasFeature(env,owner,sendMeetingWhatsapp?'whatsapp':'email'))return trpcError('Esta função aguarda liberação pelo Admin.','FORBIDDEN',403);
     if(!allowsMeetingCopies(template))input.jointSend=undefined;
     if(input.jointSend){try{const recipients=copyRecipients(input.jointSend);if(!assistantSender&&recipients.some(r=>r.selected)&&!await hasFeature(env,owner,'whatsapp'))throw Error('WhatsApp aguarda liberação pelo Admin.');}catch(error){return trpcError(error.message);}}
+    if((input.copiesOnly===true||input.clientPhone!==undefined)&&!/^[a-f0-9-]{36}$/.test(String(input.requestId||'')))return trpcError('Identificador de envio inválido.');
     if(input.copiesOnly===true){
       if(!sendMeetingWhatsapp||input.confirmed!==true||!allowsMeetingCopies(template))return trpcError('Selecione Primeira ou Segunda chamada e confirme o envio somente para a equipe.');
       const selected=copyRecipients(input.jointSend||[]).filter(r=>r.selected);if(!selected.length)return trpcError('Selecione sua assistente no envio conjunto.');
