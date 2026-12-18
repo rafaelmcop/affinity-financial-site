@@ -50,3 +50,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - A versão pública observada ainda é 1.1.6. Envio para revisão não significa disponibilização da atualização aos usuários.
 - Nenhum deploy do Worker/site: equivalência com v812 segue pendente na PR #25; não foi substituído o código de produção nem alterado o trabalho do Muse. Rollback do site permanece v812. Se necessário cancelar a revisão da loja pelo painel; versão anterior publicada 1.1.6.
 - Testes específicos: 14 aprovados; TypeScript, 28 testes e build local aprovados. A execução completa local teve falha de protocolo/timeout de navegador (agenda), sem resultado verde; não substitui a suíte completa remota aprovada. Nenhum teste desativado ou envio real de mensagem realizado.
+
+### Regra permanente do histórico — Rafael / Codex
+
+- Rafael determinou que toda ação no projeto seja registrada em arquivo e que todas as IAs consultem os registros antes de agir.
+- Arquivo oficial: `TAREFAS.md`, complementado pelas PRs ainda abertas; instrução permanente detalhada em `AGENTS.md` nesta PR #27.
+- Este registro inclui o envio do conector e não declara publicação aprovada pela loja. Nenhuma mudança de código, infraestrutura ou dados nesta atualização documental. Validação: leitura dos registros remotos e `git diff --check`.
