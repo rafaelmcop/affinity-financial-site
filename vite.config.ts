@@ -23,6 +23,15 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    // Fase 2 (velocidade): separa vendors estáveis do código da home para
+    // cache longo no navegador; páginas internas já saem via lazy() no App.
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ["react", "react-dom", "wouter"],
+        },
+      },
+    },
   },
   server: {
     host: true,
