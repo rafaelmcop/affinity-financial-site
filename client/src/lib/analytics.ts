@@ -1,8 +1,12 @@
-// GA4 parametrizado: só ativa quando VITE_GA_MEASUREMENT_ID (formato G-XXXXXXX)
-// estiver definido no ambiente de build. Sem o ID, nada é carregado nem enviado.
+// GA4 da Affinity Financial Consulting (conta "Affinity Financial Consulting",
+// propriedade "Rafael Moreno Cunha", stream affinityfc.org).
+// Measurement ID padrão: G-KMXEG8YX5T (não é segredo). Pode ser sobrescrito
+// pela variável de build VITE_GA_MEASUREMENT_ID; defina-a vazia/nula apenas
+// se quiser desligar em um ambiente específico via código.
 // Nota: a CSP do Worker precisa permitir https://www.googletagmanager.com em
-// script-src e https://www.google-analytics.com / https://region1.google-analytics.com
-// em connect-src para o GA4 funcionar em produção.
+// script-src (headers Content-Security-Policy e -Report-Only) e
+// https://www.google-analytics.com / https://region1.google-analytics.com em
+// connect-src do Report-Only para o GA4 funcionar sem violações em produção.
 
 declare global {
   interface Window {
@@ -11,7 +15,10 @@ declare global {
   }
 }
 
-const measurementId = (import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim();
+const DEFAULT_MEASUREMENT_ID = "G-KMXEG8YX5T";
+const measurementId =
+  (import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim() ||
+  DEFAULT_MEASUREMENT_ID;
 
 function track(eventName: string, params: Record<string, unknown>) {
   if (!measurementId || typeof window.gtag !== "function") return;
