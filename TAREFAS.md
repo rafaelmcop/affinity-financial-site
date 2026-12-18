@@ -23,3 +23,13 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 |---|---|---|---|---|
 | 2026-12-16 | (antes deste registro) | Worker `affinity-financial-staging` v812 | — | versão anterior no Cloudflare |
 | 2026-12-18 | Muse | `affinity-ga4-injector` v3 (GA4 páginas públicas + vídeos 206/cache) | repo privado `producao/` | apagar rotas do injetor |
+
+## Registro do Codex — pendências de aplicações
+
+- Branch de registro: `codex/registro-pendencias-aplicacoes`, baseada em `integracao` (`2ec801e`). Este registro depende da PR #22; preserva sua tabela e não altera os arquivos em revisão do Muse.
+- Estado: **pausada — cópia local não localizada**. O worktree anterior `/private/tmp/affinity-meeting-send` não existe neste ambiente e o Git o marca como `prunable`. A branch `agent/pdf-campos-copiaveis` aponta apenas para a base `2ec801e`. Não foi encontrado outro exemplar dos novos módulos nas buscas locais. Nenhum worktree foi removido ou limpo.
+- Escopo ainda pendente: cópia de campos no preview PDF, retenção criptografada dos PDFs na ficha, Field Training com nome/código reutilizável e correção do autocomplete de endereço.
+- Arquivos previstos: `recovered-live/public/agent-applications.*`, `agent-crm-client.*`, `address-autocomplete.js`, novo `application-pdf-preview.js`; `worker/current-worker.js`, `application-lifecycle.js`, `user-access.js`, `address-suggestions.js`, novos módulos `application-copy-pdf.js`, `application-pdf-archive.js`, `application-pdf-retention.js`, `application-field-training.js`; `deploy/wrangler-main.jsonc` e testes correspondentes.
+- O código pendente NÃO está nesta branch. Não é possível reaproveitar resultados antigos como validação do código ausente. Recuperar uma cópia ou reconstruir em tarefa separada antes de abrir PR funcional.
+- Nenhum merge, mudança de infraestrutura ou deploy. Equivalência com v812 não demonstrada; continua pré-requisito de publicação.
+- Validação deste registro: leitura dos três documentos da PR #22, PRs abertas, fetch da origem e conferência da base. Apenas documentação; testes funcionais não executados nesta rodada.
