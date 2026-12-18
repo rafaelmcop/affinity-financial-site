@@ -7,6 +7,7 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
+import { initAnalytics } from "./lib/analytics";
 
 const queryClient = new QueryClient();
 
@@ -71,6 +72,8 @@ const trpcClient = trpc.createClient({
     }),
   ],
 });
+
+initAnalytics();
 
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
