@@ -7,7 +7,7 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 
 | Tarefa | IA | Branch / PR | Arquivos | Estado |
 |---|---|---|---|---|
-| Documentar colaboração entre IAs (AGENTS.md, COLABORACAO.md, TAREFAS.md) | Muse | `claude/docs-colaboracao-ias` → PR para `integracao` | `AGENTS.md`, `COLABORACAO.md`, `TAREFAS.md` | em revisão |
+| Documentar colaboração entre IAs (AGENTS.md, COLABORACAO.md, TAREFAS.md) | Muse | PR #22 integrada; PR #23 (Codex) integrada; PR #24 reconciliação integrada | `AGENTS.md`, `COLABORACAO.md`, `TAREFAS.md` | integrada |
 | Pilha recovered-live (personalizar mensagens, páginas de produtos, segurança, sincronização de portais, Safari mobile, acesso a aplicações, atendimento sem telefone) | Codex/ChatGPT | PRs #3, #12, #13, #14, #15, #16, #17 (branches `agent/*`, `chatgpt/*`) | `recovered-live/**`, `integrations/**`, `apps/affinity-mobile/**` | em revisão — conteúdo já incorporado na base `integracao`; fechar PRs só com OK do Rafael |
 | Alterações locais ainda não publicadas | Codex | a subir como `codex/<tarefa>` + PR draft para `integracao` | a declarar na PR | pausada — aguardando subida para comparação com `integracao` e bundle v812 |
 | Registro de sincronização da produção v812 | Muse | PR #19 (`sincronizacao-producao-2026-12-18`) | `docs/producao-2026-12-18.md` | em revisão — reconciliar para `integracao` |
@@ -15,7 +15,7 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 | Produção recuperada como fonte de verdade (regras/rollback) | Muse | PR #21 (`producao-atual`) | `docs/producao-atual.md` | em revisão — reconciliar para `integracao` |
 | Bundle+config da produção no repo privado | Muse | `affinityfc.org` branch `producao-recuperada-2026-12-18` | `producao/**` (repo privado) | integrada (referência de rollback) |
 | Vídeos comprimidos (48,2 → 17,1 MB) nas mesmas URLs | Muse | sem branch — aguardando token R2 ou aprovação de upload fatiado | mídia R2 + injetor GA4 (Cloudflare) | pausada — produção intacta |
-| Comparar `recovered-live/` com bundle v812 (equivalência) | a definir | `claude/` ou `codex/` + PR para `integracao` | somente leitura + relatório em `docs/` | não iniciada — pré-requisito para publicar a partir do repo |
+| Comparar `recovered-live/` com bundle v812 (equivalência) | Muse | `claude/equivalencia-producao` → PR #25 (draft) para `integracao` | `EQUIVALENCIA-PRODUCAO.md`, `docs/equivalencia/**`, `TAREFAS.md` | em revisão — ajustes do Codex atendidos (hashes, 51 falhas discriminadas); aguarda nova revisão dele e OK do Rafael; base a atualizar após PR #26/#27 |
 
 ## Publicações
 
@@ -56,3 +56,14 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Rafael determinou que toda ação no projeto seja registrada em arquivo e que todas as IAs consultem os registros antes de agir.
 - Arquivo oficial: `TAREFAS.md`, complementado pelas PRs ainda abertas; instrução permanente detalhada em `AGENTS.md` nesta PR #27.
 - Este registro inclui o envio do conector e não declara publicação aprovada pela loja. Nenhuma mudança de código, infraestrutura ou dados nesta atualização documental. Validação: leitura dos registros remotos e `git diff --check`.
+
+## Confirmação de fluxo e histórico oficial — Muse (2026-12-18)
+
+- Responsável: Muse. Data: 2026-12-18 (ET). Objetivo: confirmar que Muse e Codex seguem o mesmo fluxo, com este `TAREFAS.md` como histórico compartilhado oficial, e registrar o merge aprovado da PR #27.
+- Branch/PR: PR #27 (`codex/registro-envio-conector` → `integracao`), revisada pelo Muse e aprovada por Rafael em 2026-12-18 18:01 ET; merge `2b20f191e4f0077bc86026714b80f9320f092774`. Check `verify` verde no head `c7f2d467`; estado limpo, sem conflito. Este registro entra por PR `claude/registro-historico-oficial` para `integracao`, sem merge sem revisão/OK.
+- Arquivos/serviços: `AGENTS.md` (seção "Histórico obrigatório de todas as ações", vinda na PR #27), `TAREFAS.md`, `integrations/five-rings-store/listing.md`; serviço externo: Chrome Web Store (somente registro do envio feito pelo Codex com autorização de Rafael).
+- Mudanças/estado confirmado ao vivo em 2026-12-18: PR #26 integrada em `integracao` (`e8a33cb`, código `9443a9b`); conector **Affinity Integracao 1.1.7** enviado à Chrome Web Store, revisão pendente, publicação automática após aprovação; versão pública ainda 1.1.6 — enviado para análise ≠ aprovado ≠ publicado. Nenhum deploy do site/Worker nesta rodada; produção segue v812 + injetor GA4; equivalência pendente na PR #25.
+- Regra confirmada pelo Muse: antes de qualquer tarefa, atualizar referências do GitHub e consultar `AGENTS.md`, `COLABORACAO.md`, este `TAREFAS.md` e PRs abertas, incluindo registros ainda não integrados. Toda ação registrada com responsável, data, objetivo, branch/PR, arquivos/serviços, mudanças, testes/resultados, pendências e próximo passo — incluindo revisões, merges, alterações externas e publicações; diferenciar preparado / enviado para análise / aprovado / publicado; nunca credenciais ou dados de clientes.
+- Tarefas do Muse em andamento e arquivos reservados (evitar sobreposição): equivalência PR #25 (`EQUIVALENCIA-PRODUCAO.md`, `docs/equivalencia/**`); reconstrução da correção do autocomplete de endereço (arquivos a declarar na PR própria, sem tocar nos itens do Codex: preview PDF copiável, retenção criptografada, Field Training); vídeos leves pausados (mídia R2 + injetor, aguardando token R2 ou aprovação de upload fatiado); PRs #19/#20/#21 abertas contra `main`, aguardando reconciliação para `integracao` sem descartar conteúdo.
+- Testes/resultados: leitura ao vivo de PRs abertas (#3, #12–#17, #19, #20, #21, #25, #27), PR #26 integrada e arquivos de colaboração em `integracao`; check da PR #27 verde. Nenhum código alterado por este registro.
+- Pendências/próximo passo: revisão cruzada do Codex nesta PR de registro e na PR #25; OK de Rafael para merges; atualizar a base da PR #25 após PR #26/#27 antes de qualquer merge; nenhuma publicação do site sem equivalência demonstrada, testes verdes e OK expresso de Rafael.
