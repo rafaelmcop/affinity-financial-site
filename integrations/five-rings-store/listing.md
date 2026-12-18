@@ -1,6 +1,8 @@
 # Chrome Web Store — Affinity Integracao
 
-## Atualização 1.1.7 — preparada, ainda não enviada à loja
+## Atualização 1.1.7 — enviada à loja em 18/12/2026, revisão pendente
+
+Status confirmado no painel: publicação automática após aprovação; versão publicada observada 1.1.6. Código da PR #26, commit 9443a9b, integrado em e8a33cb.
 
 Nome: Affinity Integracao
 

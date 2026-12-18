@@ -36,9 +36,23 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 
 ## Renomear conector — Codex
 
-- Branch: `codex/nome-conector-affinity`; PR #26 para `integracao`; estado: em revisão — versão 1.1.7 preparada, não enviada à loja.
+- Branch: `codex/nome-conector-affinity`; PR #26 integrada em `e8a33cb`; estado: enviada à Chrome Web Store — revisão pendente, publicação automática após aprovação.
 - Nome solicitado: **Affinity Integracao**. Inclui o título e a explicação na página `recovered-live/public/five-rings-connector.html`. Explicar leitura dos portais de origem e atualização somente do portal Affinity.
 - Arquivos reservados: `integrations/five-rings-store/{build.mjs,listing.md,consent.html,consent.js,store-setup.js}`, manifests em `integrations/{five-rings-browser,national-life-browser}/`, pacotes ZIP correspondentes em `recovered-live/public/`, `recovered-live/five-rings-store.test.mjs` e este registro.
 - Não altera os leitores, domínios, permissões, APIs, autocomplete ou equivalência do Muse. Sem merge/deploy/publicação na loja nesta tarefa; submissão depende de revisão e aprovação do Rafael.
 
 - Validação da renomeação: 14 testes específicos aprovados; leitores e permissões dos dois ZIPs comparados com a base e idênticos. Suíte completa local e CI em verificação; não há aprovação de publicação. Reversão: revert dos commits da PR #26.
+
+### Envio autorizado — Affinity Integracao 1.1.7
+
+- Rafael autorizou verificar e publicar nesta conversa. PR #26 integrada; código `9443a9b`, merge `e8a33cb`, CI principal e Live portal security checks aprovados no código exato.
+- Pacote `recovered-live/public/affinity-five-rings-webstore.zip` enviado em 18/12/2026 à extensão existente `mgpnjfokklkcbgpmkcfhiadldijhapic`. Descrição da loja atualizada com leitura da origem e gravação no Affinity. Confirmação visual: “Seu item (extensão) foi enviado para revisão”; pacote 1.1.7, revisão 00009, status “Revisão pendente”. Publicação automática após aprovação selecionada.
+- A versão pública observada ainda é 1.1.6. Envio para revisão não significa disponibilização da atualização aos usuários.
+- Nenhum deploy do Worker/site: equivalência com v812 segue pendente na PR #25; não foi substituído o código de produção nem alterado o trabalho do Muse. Rollback do site permanece v812. Se necessário cancelar a revisão da loja pelo painel; versão anterior publicada 1.1.6.
+- Testes específicos: 14 aprovados; TypeScript, 28 testes e build local aprovados. A execução completa local teve falha de protocolo/timeout de navegador (agenda), sem resultado verde; não substitui a suíte completa remota aprovada. Nenhum teste desativado ou envio real de mensagem realizado.
+
+### Regra permanente do histórico — Rafael / Codex
+
+- Rafael determinou que toda ação no projeto seja registrada em arquivo e que todas as IAs consultem os registros antes de agir.
+- Arquivo oficial: `TAREFAS.md`, complementado pelas PRs ainda abertas; instrução permanente detalhada em `AGENTS.md` nesta PR #27.
+- Este registro inclui o envio do conector e não declara publicação aprovada pela loja. Nenhuma mudança de código, infraestrutura ou dados nesta atualização documental. Validação: leitura dos registros remotos e `git diff --check`.

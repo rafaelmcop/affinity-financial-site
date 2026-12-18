@@ -91,3 +91,22 @@ comunicação direta entre elas: toda coordenação acontece neste repositório
 - Alterações locais do Codex ainda não publicadas: devem subir como
   `codex/<tarefa>` + PR para `integracao`, para comparação com o bundle v812
   do repo privado antes de integrar/publicar.
+
+## Histórico obrigatório de todas as ações
+
+Por instrução do Rafael, `TAREFAS.md` é também o histórico compartilhado das IAs.
+Antes de qualquer tarefa, atualizar as referências remotas e consultar este arquivo,
+`COLABORACAO.md`, as PRs abertas e os registros ainda não integrados. Não depender
+apenas da memória da conversa ou da cópia local.
+
+Registrar no início e ao concluir ou interromper cada tarefa: IA responsável,
+data, objetivo, branch/PR, arquivos ou serviços envolvidos, alterações realizadas,
+validação e resultado, pendências e próximo passo. Registrar também revisões,
+merges, mudanças externas, envios à loja e publicações, mesmo sem mudança de código.
+Distinguir preparado, enviado para revisão, aprovado e publicado, indicando commit,
+versão e rollback quando aplicável. Preservar os registros anteriores; corrigir
+informações antigas com atualização explícita. Nunca registrar segredos ou dados
+de clientes. Conversas sem ação no projeto não exigem uma entrada por mensagem.
+
+O registro deve ser commitado e enviado ao GitHub na branch da tarefa; se ainda não
+integrado, informar a PR para que a outra IA encontre o estado mais recente.
