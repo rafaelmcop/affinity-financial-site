@@ -7,15 +7,15 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 
 | Tarefa | IA | Branch / PR | Arquivos | Estado |
 |---|---|---|---|---|
-| Documentar colaboração entre IAs (AGENTS.md, COLABORACAO.md, TAREFAS.md) | Muse | `claude/docs-colaboracao-ias` → PR para `integracao` | `AGENTS.md`, `COLABORACAO.md`, `TAREFAS.md` | em revisão |
+| Documentar colaboração entre IAs (AGENTS.md, COLABORACAO.md, TAREFAS.md) | Muse | PR #22 mergeada em `integracao` (346552b); reconciliação PR #24 (c538d4f); registro Codex PR #23 mergeada (7c35045) | `AGENTS.md`, `COLABORACAO.md`, `TAREFAS.md` | integrada |
 | Pilha recovered-live (personalizar mensagens, páginas de produtos, segurança, sincronização de portais, Safari mobile, acesso a aplicações, atendimento sem telefone) | Codex/ChatGPT | PRs #3, #12, #13, #14, #15, #16, #17 (branches `agent/*`, `chatgpt/*`) | `recovered-live/**`, `integrations/**`, `apps/affinity-mobile/**` | em revisão — conteúdo já incorporado na base `integracao`; fechar PRs só com OK do Rafael |
-| Alterações locais ainda não publicadas | Codex | a subir como `codex/<tarefa>` + PR draft para `integracao` | a declarar na PR | pausada — aguardando subida para comparação com `integracao` e bundle v812 |
+| Alterações locais ainda não publicadas | Codex | cópia local não localizada (registro PR #23) | a declarar na PR de reconstrução | pausada — reconstruir em branches separadas; divisão proposta na PR #25, aceita pelo Codex |
 | Registro de sincronização da produção v812 | Muse | PR #19 (`sincronizacao-producao-2026-12-18`) | `docs/producao-2026-12-18.md` | em revisão — reconciliar para `integracao` |
 | Fase 2 velocidade (code-splitting do build TS + plano) | Muse | PR #20 (`fase2-velocidade`) | `client/src/App.tsx`, `vite.config.ts`, `docs/fase2-velocidade.md` | pausada — build TS não reproduz o site ao vivo; sem merge automático |
 | Produção recuperada como fonte de verdade (regras/rollback) | Muse | PR #21 (`producao-atual`) | `docs/producao-atual.md` | em revisão — reconciliar para `integracao` |
 | Bundle+config da produção no repo privado | Muse | `affinityfc.org` branch `producao-recuperada-2026-12-18` | `producao/**` (repo privado) | integrada (referência de rollback) |
 | Vídeos comprimidos (48,2 → 17,1 MB) nas mesmas URLs | Muse | sem branch — aguardando token R2 ou aprovação de upload fatiado | mídia R2 + injetor GA4 (Cloudflare) | pausada — produção intacta |
-| Comparar `recovered-live/` com bundle v812 (equivalência) | a definir | `claude/` ou `codex/` + PR para `integracao` | somente leitura + relatório em `docs/` | não iniciada — pré-requisito para publicar a partir do repo |
+| Comparar `recovered-live/` com bundle v812 (equivalência) | Muse (revisão Codex) | `claude/equivalencia-producao` → PR draft #25 para `integracao` | `EQUIVALENCIA-PRODUCAO.md`, `TAREFAS.md`, `docs/equivalencia/**` | em andamento — ajustes da revisão do Codex atendidos; equivalência funcional pendente; pré-requisito para publicar a partir do repo |
 
 ## Publicações
 
