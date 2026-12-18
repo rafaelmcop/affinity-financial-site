@@ -1,0 +1,2027 @@
+{
+ "bundle_sha256": "481c660f7102afc794885914eda4917da8459bb23924974f81b92ba90bdeadbb",
+ "bundle_bytes": 5144643,
+ "repo_commit": "7c3504586a857c1c3145c3f1f6f527285b32bfce",
+ "modulos": [
+  {
+   "rel": "public/address-book-parser.js",
+   "src_sha256": "d8cba16e902aa102dcf9a9309accf190e0325a997307f196d39f3beadf0719e5",
+   "src_bytes": 4034,
+   "lits": 10,
+   "lits_found": 5,
+   "lit_ratio": 0.5,
+   "funcs": 6,
+   "funcs_present": 4
+  },
+  {
+   "rel": "public/application-date.js",
+   "src_sha256": "012c468620fa88cbf90c3eaee299b6adbce71c0ed4334e80d15f570ffd5f4d14",
+   "src_bytes": 527,
+   "lits": 9,
+   "lits_found": 9,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "public/assets/meeting-reminder-templates.js",
+   "src_sha256": "c6cdb7e3360aeaf9056b5f3b4a402fea87d3cfcb1526a07d48f1ef773d2a1530",
+   "src_bytes": 2195,
+   "lits": 13,
+   "lits_found": 12,
+   "lit_ratio": 0.9231,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "public/assets/whatsapp-automation-templates.js",
+   "src_sha256": "f1924523a2905f7b5891881ebc386d278598e55d2619f8bff3013ed0e6579026",
+   "src_bytes": 5272,
+   "lits": 50,
+   "lits_found": 35,
+   "lit_ratio": 0.7,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "public/calendly-reschedule.js",
+   "src_sha256": "f6309484aaf872cb6073a5ee4ddd524bbf83913cb3dafbb25a0e4c52f9ca528e",
+   "src_bytes": 362,
+   "lits": 3,
+   "lits_found": 3,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "public/crm-contact-filters.js",
+   "src_sha256": "77805134686400f2a827620c435266f3bab7c9fb0d2c91bfe3efd322e9ebf763",
+   "src_bytes": 2254,
+   "lits": 24,
+   "lits_found": 24,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 1
+  },
+  {
+   "rel": "public/crm-stage-rules.js",
+   "src_sha256": "917fa7b529d118a412aa4464c2856a5d9858557d738044d64d7629afa867b28a",
+   "src_bytes": 2672,
+   "lits": 80,
+   "lits_found": 80,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 0
+  },
+  {
+   "rel": "public/portal-access-rules.js",
+   "src_sha256": "e5fe670d6e29c930d3dd2c3b3a63f3394d2987eadb690f6ea5e620f551be8d12",
+   "src_bytes": 3231,
+   "lits": 119,
+   "lits_found": 119,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "public/portal-navigation-model.js",
+   "src_sha256": "ffdc276017fc25c989242ef9477902fcb24c964aed1cd13fc18cc9755fcc1035",
+   "src_bytes": 3993,
+   "lits": 79,
+   "lits_found": 79,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "public/recruitment-tracking.js",
+   "src_sha256": "6266e9db8f20ff5b317d9fc5fe290678dcc2b01a4733d46c87f52db2b699d4ee",
+   "src_bytes": 4779,
+   "lits": 126,
+   "lits_found": 95,
+   "lit_ratio": 0.754,
+   "funcs": 6,
+   "funcs_present": 5
+  },
+  {
+   "rel": "public/referral-contacts.js",
+   "src_sha256": "14a80d92f566226fdd52daaec02c3ef0a41dbfbda8cceb04de972439182eb406",
+   "src_bytes": 1398,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "public/testimonial-kind.js",
+   "src_sha256": "4a057ba284869e8fc12117c6a70a21d9d488f1b16adc67a8e6c420a97a73ce61",
+   "src_bytes": 233,
+   "lits": 2,
+   "lits_found": 2,
+   "lit_ratio": 1.0,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "public/vendor/ical.mjs",
+   "src_sha256": "396c1349c899974b1048460e3c7495ec394ff1a86941ab5bf6291b272b8d53c2",
+   "src_bytes": 267656,
+   "lits": 788,
+   "lits_found": 764,
+   "lit_ratio": 0.9695,
+   "funcs": 85,
+   "funcs_present": 84
+  },
+  {
+   "rel": "public/video-source.js",
+   "src_sha256": "813cd009338fee181d03686dfee2650d75df7ab220810c5098756da2f8b44195",
+   "src_bytes": 1621,
+   "lits": 22,
+   "lits_found": 22,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/address-book.js",
+   "src_sha256": "f28fe7e09f611e8891d081ae9afe36af9258eec1f24086cae61dc0aec77b67e7",
+   "src_bytes": 3113,
+   "lits": 30,
+   "lits_found": 27,
+   "lit_ratio": 0.9,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/address-suggestions.js",
+   "src_sha256": "5548326598c5d561b4c0e5e11aa227356c2673c348e0d8003c2f02bf370b83c7",
+   "src_bytes": 1230,
+   "lits": 2,
+   "lits_found": 0,
+   "lit_ratio": 0.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/admin-audit-access.js",
+   "src_sha256": "22c34a24fe34611e1e6970e258426ee0534ffc8cbaedd2b70572b2b9afc926e7",
+   "src_bytes": 7155,
+   "lits": 79,
+   "lits_found": 77,
+   "lit_ratio": 0.9747,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/admin-confirmation.js",
+   "src_sha256": "a115e4bc27e8bffe25e8ee7129310e2dc9fc2791432b8d2ba18cb09f814120ec",
+   "src_bytes": 1594,
+   "lits": 13,
+   "lits_found": 13,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/affiliate-rates.js",
+   "src_sha256": "7c48510b8b1e252e9c25da96a9a00bc30a93847081e90a6ea336edf95ef3dbf4",
+   "src_bytes": 5395,
+   "lits": 41,
+   "lits_found": 38,
+   "lit_ratio": 0.9268,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/affiliate-whatsapp.js",
+   "src_sha256": "b2ada6a68bc2c342e46ff00affef75e09adb32abb726e1fda83f6c6620d30458",
+   "src_bytes": 10576,
+   "lits": 122,
+   "lits_found": 116,
+   "lit_ratio": 0.9508,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/affinity-agent-whatsapp-portal.js",
+   "src_sha256": "b86a2be85f59c1a39a088948c814a4770f087993f9529f48b79e05b3d94191bc",
+   "src_bytes": 39940,
+   "lits": 547,
+   "lits_found": 539,
+   "lit_ratio": 0.9854,
+   "funcs": 34,
+   "funcs_present": 34
+  },
+  {
+   "rel": "worker/agent-appearance.js",
+   "src_sha256": "d8a6c89943653f8a5dd8436da84d3e85e9007f08f28619c7799f5e2f7c56a3a8",
+   "src_bytes": 291,
+   "lits": 4,
+   "lits_found": 4,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/agent-approval-mail.js",
+   "src_sha256": "4adcd2c0049b0f89c9447e448e7b5f20806d9e26bbde3cdf7f69dea879ce86b4",
+   "src_bytes": 8066,
+   "lits": 97,
+   "lits_found": 95,
+   "lit_ratio": 0.9794,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/agent-business.js",
+   "src_sha256": "f1a9572ffd8d5249d4b732c33bb8fa8fdabb0c80aecda1b068a91d550e4eda63",
+   "src_bytes": 11667,
+   "lits": 84,
+   "lits_found": 76,
+   "lit_ratio": 0.9048,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/agent-challenge-reminders.js",
+   "src_sha256": "e2978f796074704e631db7737c740d639d4369cc7e33e6097794df3bcd4ee49e",
+   "src_bytes": 3508,
+   "lits": 36,
+   "lits_found": 35,
+   "lit_ratio": 0.9722,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/agent-directory-imports.js",
+   "src_sha256": "ca12bc2326de8b46a5f22bb45a72925e324f2d0206ca74422c33d9c43ba35c54",
+   "src_bytes": 5000,
+   "lits": 22,
+   "lits_found": 19,
+   "lit_ratio": 0.8636,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/agent-directory.js",
+   "src_sha256": "7a5d3c461a0da12bcacb5283d33c1d368d03a1da9e1303804ae1669e07e56e68",
+   "src_bytes": 12912,
+   "lits": 120,
+   "lits_found": 119,
+   "lit_ratio": 0.9917,
+   "funcs": 10,
+   "funcs_present": 10
+  },
+  {
+   "rel": "worker/agent-events.js",
+   "src_sha256": "f84d1560bfde0a0ba7c3489b928c7c6e302986ae44bc98f03aad605612bdfb9b",
+   "src_bytes": 17331,
+   "lits": 184,
+   "lits_found": 182,
+   "lit_ratio": 0.9891,
+   "funcs": 9,
+   "funcs_present": 9
+  },
+  {
+   "rel": "worker/agent-hierarchy.js",
+   "src_sha256": "fdc02b3621fc83ffee7f6793a684bdc37ca032c9700440d8e18fb620c34ef3df",
+   "src_bytes": 15822,
+   "lits": 108,
+   "lits_found": 104,
+   "lit_ratio": 0.963,
+   "funcs": 10,
+   "funcs_present": 10
+  },
+  {
+   "rel": "worker/agent-message-contacts.js",
+   "src_sha256": "8511d7763d826c7d7bcb87031b6c38c669f06ccdd65f0c104bb4f23043e65504",
+   "src_bytes": 2550,
+   "lits": 13,
+   "lits_found": 13,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/agent-personal-page.js",
+   "src_sha256": "778a0a626068d63097782875026ba929f99573fc8fa179b767de04bd04b8d006",
+   "src_bytes": 2600,
+   "lits": 15,
+   "lits_found": 15,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/agent-portfolio.js",
+   "src_sha256": "176a49b2ab791ed920e162b23b43e36888e5be4b5ba4055619bcffc2ca983e66",
+   "src_bytes": 1898,
+   "lits": 8,
+   "lits_found": 8,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/agent-relationship-automations.js",
+   "src_sha256": "fde675044972758e2d315b1332a5d145d18a87035d64fc2c6c406d626c336717",
+   "src_bytes": 18267,
+   "lits": 158,
+   "lits_found": 153,
+   "lit_ratio": 0.9684,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/agent-relationship-sending.js",
+   "src_sha256": "03b6f0315275c7be120bf52fd2a09a6290beb23a50124392ac0266dd0279233d",
+   "src_bytes": 4598,
+   "lits": 28,
+   "lits_found": 26,
+   "lit_ratio": 0.9286,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/agent-setup-deadline.js",
+   "src_sha256": "e39b341d75fb4805ac6de11935d160f038f15f6b2fa32b6a60bf2c0b8867e3ef",
+   "src_bytes": 6338,
+   "lits": 60,
+   "lits_found": 60,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/agent-team-replies.js",
+   "src_sha256": "b7e1f23966c69a8f464ce955464983c56700fdf0a98a9bf436c2477e11144e3f",
+   "src_bytes": 4882,
+   "lits": 28,
+   "lits_found": 26,
+   "lit_ratio": 0.9286,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/agent-team-reply-preferences.js",
+   "src_sha256": "6d05519a6e1156b1855db87dc0aa4c2f71bcddcb5bca086bc421c4f82e97accc",
+   "src_bytes": 5637,
+   "lits": 38,
+   "lits_found": 36,
+   "lit_ratio": 0.9474,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/agent-team-whatsapp.js",
+   "src_sha256": "f7971c295ae9da6bc1baebb4be6228f8db17f695c471a9bd3950be2e6fc59a88",
+   "src_bytes": 4929,
+   "lits": 47,
+   "lits_found": 46,
+   "lit_ratio": 0.9787,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/agent-testimonial-sharing.js",
+   "src_sha256": "3a0d34f6d905823fb1dcc5a36ccf668c841f792c5ec4639d9394b4842cd7b4d2",
+   "src_bytes": 7337,
+   "lits": 73,
+   "lits_found": 69,
+   "lit_ratio": 0.9452,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/agent-welcome.js",
+   "src_sha256": "f5b014dd76a65a95225b78eb408a5c625d4da1777c210680765f1d8b7a491497",
+   "src_bytes": 2432,
+   "lits": 18,
+   "lits_found": 17,
+   "lit_ratio": 0.9444,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/application-client-data.js",
+   "src_sha256": "44b248db63539cf351445737c3df6e542fa0d1de8fc20d833005355c054e2823",
+   "src_bytes": 2388,
+   "lits": 49,
+   "lits_found": 49,
+   "lit_ratio": 1.0,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/application-completion.js",
+   "src_sha256": "2f0165241ef59198c11b627873aa0ff7f4a8bff31b8adc85904949bdbdc7c260",
+   "src_bytes": 4595,
+   "lits": 59,
+   "lits_found": 58,
+   "lit_ratio": 0.9831,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/application-crm-sync.js",
+   "src_sha256": "876428177a99b03bc09de5e5e7d7970f3269b2fb528829a5ff39c5b3d3005696",
+   "src_bytes": 5766,
+   "lits": 37,
+   "lits_found": 33,
+   "lit_ratio": 0.8919,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/application-lifecycle.js",
+   "src_sha256": "ea6fccfed51184d3ce9611100befac54eac6a35843c1135c55b6637a36b26a93",
+   "src_bytes": 15315,
+   "lits": 116,
+   "lits_found": 112,
+   "lit_ratio": 0.9655,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/application-mail-archive.js",
+   "src_sha256": "1ff44d6165135ee8dae1c11eba19012cbc0222d8e891d5aaa955e858f496ca1e",
+   "src_bytes": 3360,
+   "lits": 23,
+   "lits_found": 21,
+   "lit_ratio": 0.913,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/application-submission-license.js",
+   "src_sha256": "65b16adebaf74657b11a5a6fa269f72e637422bad46b5f3485b47ff2e36aeea2",
+   "src_bytes": 1873,
+   "lits": 11,
+   "lits_found": 9,
+   "lit_ratio": 0.8182,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/assistant-access-codes.js",
+   "src_sha256": "48f9b86c9dc7182a853f946648c89ef02d83809cdcb6fe83987519f261b359ff",
+   "src_bytes": 6320,
+   "lits": 34,
+   "lits_found": 31,
+   "lit_ratio": 0.9118,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/assistant-chat.js",
+   "src_sha256": "5e4c546dc37f41b04fbd51d1aff1d9c38590bf52be27c59d23afcc7812304895",
+   "src_bytes": 5914,
+   "lits": 25,
+   "lits_found": 24,
+   "lit_ratio": 0.96,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/assistant-communications.js",
+   "src_sha256": "41515dba740876aee697e1a10903143ad41bfa952ab25d5d7438e46917e2ea3f",
+   "src_bytes": 17614,
+   "lits": 160,
+   "lits_found": 146,
+   "lit_ratio": 0.9125,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/assistant-crm-activities.js",
+   "src_sha256": "5c2fa90d25034e8756d14dac9dc1ab6581a37863055ffee45c062ab05b4bedf7",
+   "src_bytes": 3001,
+   "lits": 23,
+   "lits_found": 23,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/assistant-discussions.js",
+   "src_sha256": "17b0ee15267170cee0de8d6f576647674d2d0ff7c5f6b29a358a8a76492e7c84",
+   "src_bytes": 4244,
+   "lits": 22,
+   "lits_found": 21,
+   "lit_ratio": 0.9545,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/assistant-home.js",
+   "src_sha256": "88f9606b9fe53f24376ecf0e0b8b134f48f4bca93b087bff8749dbde2ae66c5d",
+   "src_bytes": 2069,
+   "lits": 27,
+   "lits_found": 24,
+   "lit_ratio": 0.8889,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/assistant-mail-routing.js",
+   "src_sha256": "388194a1668837214b92f4a19a9d57bc81a1cb5f775fa21d9872e5d293b8f898",
+   "src_bytes": 4708,
+   "lits": 29,
+   "lits_found": 27,
+   "lit_ratio": 0.931,
+   "funcs": 7,
+   "funcs_present": 7
+  },
+  {
+   "rel": "worker/assistant-message-sender.js",
+   "src_sha256": "621b2b411b72b2edc265c72747fe1033559d919961127758130621ed7b641913",
+   "src_bytes": 2477,
+   "lits": 14,
+   "lits_found": 12,
+   "lit_ratio": 0.8571,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/assistant-payment-mail.js",
+   "src_sha256": "86e48fc40f1e4996b640c4d80dd0c4374d3514219c0d87b233ee310de39d8da1",
+   "src_bytes": 3139,
+   "lits": 18,
+   "lits_found": 14,
+   "lit_ratio": 0.7778,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/assistant-permissions.js",
+   "src_sha256": "0e92e00541faee035e7e2240d247b20daaf9a972a4431d4434384be11d8149e4",
+   "src_bytes": 1428,
+   "lits": 31,
+   "lits_found": 31,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/assistant-procedures.js",
+   "src_sha256": "8717d38ba4408b1b9eef64edddd7f175f1a31b41fc759e2570c8ea6fc0596825",
+   "src_bytes": 3835,
+   "lits": 143,
+   "lits_found": 143,
+   "lit_ratio": 1.0,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "worker/assistant-signature.js",
+   "src_sha256": "59477a31225d3b71f082aff72cf22f9307730b705383244ae7f90d0519ba462c",
+   "src_bytes": 3227,
+   "lits": 29,
+   "lits_found": 28,
+   "lit_ratio": 0.9655,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/assistant-whatsapp-page.js",
+   "src_sha256": "7d73910699674672a2b180e2719b73aba5712aa73110a0d931b308164165c72f",
+   "src_bytes": 1718,
+   "lits": 15,
+   "lits_found": 12,
+   "lit_ratio": 0.8,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/assistants.js",
+   "src_sha256": "b1e6e1efaecd684545d3f9091763c6c21a21a6b079ba810a1f781a9a645a56ad",
+   "src_bytes": 33162,
+   "lits": 357,
+   "lits_found": 340,
+   "lit_ratio": 0.9524,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/auth-rate-limit.js",
+   "src_sha256": "28a90c7273803aeab346d8d4eb440dc484df29c7e7e8565a560edae39ea48f96",
+   "src_bytes": 1846,
+   "lits": 19,
+   "lits_found": 19,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/automation-cycles.js",
+   "src_sha256": "da71a55a933e349c2561cf409d0a525ea7576879b4d10138b15dbacbb6f5a27e",
+   "src_bytes": 1177,
+   "lits": 7,
+   "lits_found": 7,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/birthday-alerts.js",
+   "src_sha256": "d1cbcd85e54b0695c76be26c3de71e39ca712e30a458dd08304bd59def8bba8c",
+   "src_bytes": 6896,
+   "lits": 68,
+   "lits_found": 66,
+   "lit_ratio": 0.9706,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/birthday-recipient-guard.js",
+   "src_sha256": "1710bb043cb469e7ac59e276d50f25e6d0a1b8db2a311c8e53fc34c7a01266f0",
+   "src_bytes": 2702,
+   "lits": 7,
+   "lits_found": 6,
+   "lit_ratio": 0.8571,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/calendar-daily-sync.js",
+   "src_sha256": "6b204b03ab295bf6c08a8d6b1c24be863e96613c5ce953a3546a2bc2924ac327",
+   "src_bytes": 838,
+   "lits": 7,
+   "lits_found": 7,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/calendar-providers.js",
+   "src_sha256": "b3cddbd3e46d52f4095589fe529efd1afbe21eb61d9111f85770841f8c04d7d8",
+   "src_bytes": 13410,
+   "lits": 94,
+   "lits_found": 91,
+   "lit_ratio": 0.9681,
+   "funcs": 9,
+   "funcs_present": 9
+  },
+  {
+   "rel": "worker/carrier-identity.js",
+   "src_sha256": "e07280731987b4c5f49f9c4a170a844498f26401144facbf70cf91f09b1fbf0c",
+   "src_bytes": 2317,
+   "lits": 9,
+   "lits_found": 9,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/chat-panel-role.js",
+   "src_sha256": "c873824fcf7102d6819a913442e2e1482aa276d4a290a679221f5594d25a723d",
+   "src_bytes": 360,
+   "lits": 12,
+   "lits_found": 12,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/client-communication.js",
+   "src_sha256": "e730796f962861807e94bdc19f571f50924564811a4f12fbc153d9b6042e47b3",
+   "src_bytes": 2989,
+   "lits": 13,
+   "lits_found": 12,
+   "lit_ratio": 0.9231,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/communication-counts.js",
+   "src_sha256": "00f77b2bb205fec6c584ad4b318f82da6f07f35eba01ba5ef9b7effc8d896f90",
+   "src_bytes": 2901,
+   "lits": 13,
+   "lits_found": 13,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/contact-segmentation.js",
+   "src_sha256": "4e30075194024a01c4515a03844bd4edc040a32a3d7728ce97c1742632d28734",
+   "src_bytes": 4600,
+   "lits": 34,
+   "lits_found": 33,
+   "lit_ratio": 0.9706,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/corporate-email.js",
+   "src_sha256": "92e26a5831f132f286b436dd0918c30b9fd4305c09c4b703372986f004514a49",
+   "src_bytes": 3192,
+   "lits": 15,
+   "lits_found": 15,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/crm-board.js",
+   "src_sha256": "7bed217a270d9c6a076137dd3be5c9e1490e1e5ab9fee9f143a7b056221230d4",
+   "src_bytes": 12032,
+   "lits": 147,
+   "lits_found": 145,
+   "lit_ratio": 0.9864,
+   "funcs": 7,
+   "funcs_present": 7
+  },
+  {
+   "rel": "worker/crm-client-detail.js",
+   "src_sha256": "1270eadfe74406e9ae3700780d9bde83fb2ae2ff728457dc2fcb7fc7dc188974",
+   "src_bytes": 1688,
+   "lits": 12,
+   "lits_found": 12,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/crm-client-reference.js",
+   "src_sha256": "b427d5115bce0695bfc4a06770d98c96b52768b06e479dfc8155e4917848dbad",
+   "src_bytes": 1218,
+   "lits": 5,
+   "lits_found": 5,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/crm-portal-scope.js",
+   "src_sha256": "1a971529b948a5c0d458b2343d223e65f9655d9ccfccffe6f9ed8d45dbb8ae90",
+   "src_bytes": 532,
+   "lits": 7,
+   "lits_found": 7,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/crm-progress.js",
+   "src_sha256": "b4904eed3abc91f44f374581d5eab6db685e61a237c22b8d4b5cf6d98a67bd46",
+   "src_bytes": 4894,
+   "lits": 34,
+   "lits_found": 33,
+   "lit_ratio": 0.9706,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/crm-stage.js",
+   "src_sha256": "165e11874160c105106ac30447dce3562a5d2022ce1a4942f73d476a9ba95c44",
+   "src_bytes": 785,
+   "lits": 5,
+   "lits_found": 5,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/current-worker.js",
+   "src_sha256": "c7e9fecab148d28e9c94b8f84d1eeec61ec3305c60ad5babc033dda0f69cd4a8",
+   "src_bytes": 2493946,
+   "lits": 20076,
+   "lits_found": 19891,
+   "lit_ratio": 0.9908,
+   "funcs": 750,
+   "funcs_present": 750
+  },
+  {
+   "rel": "worker/d1-read-retry.js",
+   "src_sha256": "165c565681977cb01426a7705aa322591089d5297d2f0436d7c1052e29f3af40",
+   "src_bytes": 854,
+   "lits": 0,
+   "lits_found": 0,
+   "lit_ratio": null,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/database-error-privacy.js",
+   "src_sha256": "6f09df15e2e71466deb182998310698560cf5746caf961705b6982c49d9284aa",
+   "src_bytes": 618,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/delivery-reconciliation.js",
+   "src_sha256": "5e75df00466709372dfc95a956d017b4bd247f6a274c9d7663f8c457d796ed3f",
+   "src_bytes": 1483,
+   "lits": 6,
+   "lits_found": 5,
+   "lit_ratio": 0.8333,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/domain-email-management.js",
+   "src_sha256": "5ecf3dabd00acc27ad84819a319d018e7b8cb068fba7a0e90a58a1a059e4a4e6",
+   "src_bytes": 9189,
+   "lits": 76,
+   "lits_found": 76,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/domain-email.js",
+   "src_sha256": "4d942769131b828050afd7b761898e137c8314f58ba68686384aeaa56aae2f21",
+   "src_bytes": 14754,
+   "lits": 141,
+   "lits_found": 138,
+   "lit_ratio": 0.9787,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/email-attachment-archive.js",
+   "src_sha256": "1bb2b419cdb802d87d1915c325abe3a9bb488d4a45020b119510a1dbe53f720a",
+   "src_bytes": 6337,
+   "lits": 39,
+   "lits_found": 39,
+   "lit_ratio": 1.0,
+   "funcs": 7,
+   "funcs_present": 7
+  },
+  {
+   "rel": "worker/email-attachment-recovery.js",
+   "src_sha256": "77fab3b03afe2a76b800d24a9a6e38856375a946b1ebb65295f4ba752b7502ad",
+   "src_bytes": 2353,
+   "lits": 16,
+   "lits_found": 13,
+   "lit_ratio": 0.8125,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/email-document-facts.js",
+   "src_sha256": "8d770b6c8c38bf618c16104d68956ac7e8a4e2c116d7cfaca166c38017015313",
+   "src_bytes": 7098,
+   "lits": 27,
+   "lits_found": 25,
+   "lit_ratio": 0.9259,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/email-oauth.js",
+   "src_sha256": "df133babaa7067ee6da89048d6258799efef4f7715ee5bc7a970cdaad554e165",
+   "src_bytes": 17139,
+   "lits": 169,
+   "lits_found": 166,
+   "lit_ratio": 0.9822,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/email-reviews.js",
+   "src_sha256": "2fe9527e7d608196b9e3ae7c87eb692158892aaba9a563726380915a3ac33b7b",
+   "src_bytes": 11461,
+   "lits": 80,
+   "lits_found": 78,
+   "lit_ratio": 0.975,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/excluded-work-groups.js",
+   "src_sha256": "fe29dc96cade2db8b03793bbf3669e9b82a02a09911d1275af48d772ed740208",
+   "src_bytes": 2749,
+   "lits": 16,
+   "lits_found": 14,
+   "lit_ratio": 0.875,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/five-rings-agents.js",
+   "src_sha256": "428408a5c27b5541027820bd13ef51436c4938c4ca12e95680d334c00bc03eb6",
+   "src_bytes": 6164,
+   "lits": 72,
+   "lits_found": 71,
+   "lit_ratio": 0.9861,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/five-rings-browser-job.js",
+   "src_sha256": "e56e61fd4353834d1c906bc028b2e9fc4b118adc3af7e9eb1737c122472f4fa3",
+   "src_bytes": 2823,
+   "lits": 12,
+   "lits_found": 12,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/five-rings-browser-snapshot.js",
+   "src_sha256": "32ec4e59afd1ed1113b546c7d09f2e2ede0af83cd7497576be397116eccf3697",
+   "src_bytes": 2563,
+   "lits": 32,
+   "lits_found": 30,
+   "lit_ratio": 0.9375,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/five-rings-credit-status.js",
+   "src_sha256": "b8c8221efdade75ec1e456647066711248cf743ae041281c084c95b13c98e7d7",
+   "src_bytes": 382,
+   "lits": 2,
+   "lits_found": 2,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/five-rings-credits.js",
+   "src_sha256": "0b00f52863561d688d8c2ced07a73934d36f7bdf3d4b9463d07c446677b7fe04",
+   "src_bytes": 3234,
+   "lits": 11,
+   "lits_found": 10,
+   "lit_ratio": 0.9091,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/five-rings-login.js",
+   "src_sha256": "b0a06868c2a0924b486e3c1d3a16234c5d1f89d4988b314f6447e8ec33bbb64f",
+   "src_bytes": 446,
+   "lits": 6,
+   "lits_found": 5,
+   "lit_ratio": 0.8333,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/five-rings-onboarding.js",
+   "src_sha256": "3042d7b9f81f48765687ff093b63d0b210e2b5cd70e7c36f5afa17e9ef1f6dfd",
+   "src_bytes": 3905,
+   "lits": 22,
+   "lits_found": 21,
+   "lit_ratio": 0.9545,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/five-rings-record-integrity.js",
+   "src_sha256": "c18daf42a6ed639c967761bee90891784b13d0edc2747c86388af3c2b73901e3",
+   "src_bytes": 3835,
+   "lits": 31,
+   "lits_found": 30,
+   "lit_ratio": 0.9677,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/five-rings-runner.js",
+   "src_sha256": "89555f7b795fb4693c1a8e6473f8d4dd3b4b7d6946bfbc5174881b1eff8334d7",
+   "src_bytes": 893,
+   "lits": 15,
+   "lits_found": 15,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/five-rings-session-defer.js",
+   "src_sha256": "3fdcda53a0b40551963033be00b0170a114879360ee667d58f84f7534c55f9ad",
+   "src_bytes": 1464,
+   "lits": 8,
+   "lits_found": 8,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/google-calendar.js",
+   "src_sha256": "f60400d194e0d11890e15e2ee30237101ef93a8b5c3dada1dc17b9fa0ee1092c",
+   "src_bytes": 10517,
+   "lits": 71,
+   "lits_found": 69,
+   "lit_ratio": 0.9718,
+   "funcs": 10,
+   "funcs_present": 10
+  },
+  {
+   "rel": "worker/hierarchy-reference-actions.js",
+   "src_sha256": "ab9d1a96ee30ac0f84fee24aa506664c268357e2f904cb6c3d80c13b92dca6f3",
+   "src_bytes": 4800,
+   "lits": 25,
+   "lits_found": 24,
+   "lit_ratio": 0.96,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/home-notices.js",
+   "src_sha256": "0cac44532ce005a43f867094887b03a9b0f315fe8ecdae4a9a0a2b94b038d08b",
+   "src_bytes": 1069,
+   "lits": 4,
+   "lits_found": 3,
+   "lit_ratio": 0.75,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/lead-flow.js",
+   "src_sha256": "957af711a1d8da3a5f6045c6b812cac27725f2b38b3c3cf565d74da37c3b7093",
+   "src_bytes": 49088,
+   "lits": 475,
+   "lits_found": 461,
+   "lit_ratio": 0.9705,
+   "funcs": 16,
+   "funcs_present": 16
+  },
+  {
+   "rel": "worker/mail-delivery-reason.js",
+   "src_sha256": "049461d34383d9e6207946057689e9df283ce147098ce44c2bc7f42d9ea3cc9b",
+   "src_bytes": 7071,
+   "lits": 49,
+   "lits_found": 49,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/mail-forwarding.js",
+   "src_sha256": "72c227bd488856c8fe9c4526d030cbc1f7de068879a3926ac37a63ab358a4a83",
+   "src_bytes": 4410,
+   "lits": 26,
+   "lits_found": 23,
+   "lit_ratio": 0.8846,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/mail-health.js",
+   "src_sha256": "a784aff82595041ded03fe2e6f31bedf5c7787baca74497a7a9824b8ec18e0d1",
+   "src_bytes": 2562,
+   "lits": 11,
+   "lits_found": 10,
+   "lit_ratio": 0.9091,
+   "funcs": 6,
+   "funcs_present": 6
+  },
+  {
+   "rel": "worker/mailbox-body.js",
+   "src_sha256": "b79168c4aaa08180ddd8f3b1f29ebaef8fb93293cea21634d1a576c728f9504f",
+   "src_bytes": 1481,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/mailbox-connection-error.js",
+   "src_sha256": "1e967e3b6e4dd3821d816b47918872600ebf899cf1a10cb591c9cafdfd762531",
+   "src_bytes": 1471,
+   "lits": 5,
+   "lits_found": 5,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/mailbox-provider-presence.js",
+   "src_sha256": "a15b1991de776e4e7f2e5715950ee0780000d6159df40502e53c63f68c77310d",
+   "src_bytes": 4702,
+   "lits": 19,
+   "lits_found": 19,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/mailbox-sync-health.js",
+   "src_sha256": "bac014ca91eda014ff075a208b9a65d794fc067983491f8aa4c058c719e26051",
+   "src_bytes": 1875,
+   "lits": 8,
+   "lits_found": 8,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/marketing-eligibility.js",
+   "src_sha256": "42dc0c9c9c64a7712c514abdc092cbc23ea1d6cffb9ad219d8274cf25bdc9321",
+   "src_bytes": 3009,
+   "lits": 29,
+   "lits_found": 28,
+   "lit_ratio": 0.9655,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/marketing-obligations.js",
+   "src_sha256": "798f490802141f7d0ad2eeb9741a263b60b838d389938b0fe77ee539416e063c",
+   "src_bytes": 8017,
+   "lits": 57,
+   "lits_found": 53,
+   "lit_ratio": 0.9298,
+   "funcs": 7,
+   "funcs_present": 7
+  },
+  {
+   "rel": "worker/marketing-participation.js",
+   "src_sha256": "fa9a0737f73978124d94aa931d90b95b2a3bd23f33fd2fc2b5396f458128a732",
+   "src_bytes": 3609,
+   "lits": 21,
+   "lits_found": 21,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/material-library.js",
+   "src_sha256": "112f3240601f196ddc96292c901ccc06a7e712842e608c188176a948110897ec",
+   "src_bytes": 14742,
+   "lits": 126,
+   "lits_found": 121,
+   "lit_ratio": 0.9603,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/meeting-copy.js",
+   "src_sha256": "3a61df0536875d5773e25cb14e69659cd88d229c5817d3a4c3be5ea549d21cb7",
+   "src_bytes": 4031,
+   "lits": 33,
+   "lits_found": 31,
+   "lit_ratio": 0.9394,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/meeting-crm.js",
+   "src_sha256": "0bf9d43007fed2225a4bf081c51a12e490e10e622ea722fa5c263c668b1cc842",
+   "src_bytes": 4547,
+   "lits": 48,
+   "lits_found": 43,
+   "lit_ratio": 0.8958,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/meeting-message-send.js",
+   "src_sha256": "2dd3c3914eac389c56e17a2a85637c55532b37b1aa004456d2b0cd5c4e1fb62d",
+   "src_bytes": 5463,
+   "lits": 56,
+   "lits_found": 52,
+   "lit_ratio": 0.9286,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/meeting-purpose.js",
+   "src_sha256": "1607fc5ae93e531d553a0d5e72d9f4d9515ea478d972f5c5b1929fece3d573d5",
+   "src_bytes": 2191,
+   "lits": 14,
+   "lits_found": 13,
+   "lit_ratio": 0.9286,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/meeting-reminder-webhooks.js",
+   "src_sha256": "3d220bae75c16b3908e58119c4fdda821c6ba029a1498b4f766c0951dd8a580c",
+   "src_bytes": 5308,
+   "lits": 37,
+   "lits_found": 36,
+   "lit_ratio": 0.973,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/meeting-reminders.js",
+   "src_sha256": "5d82c9794be86085649a698441bed8fdd21cd4ee88f18ba92881d874395d96cf",
+   "src_bytes": 15826,
+   "lits": 139,
+   "lits_found": 131,
+   "lit_ratio": 0.9424,
+   "funcs": 11,
+   "funcs_present": 11
+  },
+  {
+   "rel": "worker/meeting-reschedule.js",
+   "src_sha256": "af106030354b19920f5f6527d31a946bca5b5dfa5692f99d35ebccb19d995c82",
+   "src_bytes": 1670,
+   "lits": 14,
+   "lits_found": 14,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/meeting-send-transport.js",
+   "src_sha256": "bb61a5c274149f977af93fab0249e48d5855ac81b034a674af8d324d1a3ea531",
+   "src_bytes": 2598,
+   "lits": 16,
+   "lits_found": 16,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/message-crm-progress.js",
+   "src_sha256": "ddf00aa9cb3e0bf275d6681681b556005bee74a10e2e4e1e8c6bc4f33baaed97",
+   "src_bytes": 4766,
+   "lits": 46,
+   "lits_found": 43,
+   "lit_ratio": 0.9348,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/microsoft-mailbox.js",
+   "src_sha256": "396cf7b933c28b683f508ad775c638af9d30eeda359e969cdeb30fd3151e15fb",
+   "src_bytes": 11307,
+   "lits": 141,
+   "lits_found": 138,
+   "lit_ratio": 0.9787,
+   "funcs": 14,
+   "funcs_present": 14
+  },
+  {
+   "rel": "worker/navigation-targets.js",
+   "src_sha256": "e6b21504000a39812e6af9aee7f36b614898063a8cfa447d9586893ce389050f",
+   "src_bytes": 798,
+   "lits": 16,
+   "lits_found": 16,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/nlg-pilot-policy.js",
+   "src_sha256": "38542d999a6622b493f2e5c8cf1f0e49f512e57ff2d08207462b369cb3a98b62",
+   "src_bytes": 10766,
+   "lits": 77,
+   "lits_found": 77,
+   "lit_ratio": 1.0,
+   "funcs": 10,
+   "funcs_present": 10
+  },
+  {
+   "rel": "worker/notice-read.js",
+   "src_sha256": "3a19acf88a1a54e273acc79f4ae333c45ddd9accafbb28d2b4efd1fd4bcf90c6",
+   "src_bytes": 1957,
+   "lits": 20,
+   "lits_found": 19,
+   "lit_ratio": 0.95,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/notification-actions.js",
+   "src_sha256": "d751a282590ee751419ea2b266deed668d8aec79bb492b1afc7dfbecfa91579b",
+   "src_bytes": 6824,
+   "lits": 64,
+   "lits_found": 64,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/notification-email.js",
+   "src_sha256": "10fd7b729bc96633484357bee0363610aca5929e30b0b23f74fd3b83b68d40c1",
+   "src_bytes": 1012,
+   "lits": 3,
+   "lits_found": 2,
+   "lit_ratio": 0.6667,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/payment-attention.js",
+   "src_sha256": "b4d759f1f1ad8f96b1fd1ef26c762604201be3558456f6cd6af59ae5c077a3bc",
+   "src_bytes": 2484,
+   "lits": 8,
+   "lits_found": 7,
+   "lit_ratio": 0.875,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/payment-case-complete.js",
+   "src_sha256": "2de12489466097f3432e16c519829eb4aecc92a9f60c59b57926cf1f4c277085",
+   "src_bytes": 3452,
+   "lits": 13,
+   "lits_found": 13,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/payment-case-identity.js",
+   "src_sha256": "bf837e1caab2730213fd46caa6703812b1d4fcfea5fabce73f0838d20a30eb27",
+   "src_bytes": 1194,
+   "lits": 2,
+   "lits_found": 2,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/payment-case-interactions.js",
+   "src_sha256": "bf1a182c5c9f13d063754a489976eacf2a83171ebc6ac75d0d5aaae4a8a80f15",
+   "src_bytes": 655,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "worker/payment-case-send.js",
+   "src_sha256": "c8ea5946af42aa1c09503f6481d78380b8150f81fd814d1b8227d40f2309a0b1",
+   "src_bytes": 3158,
+   "lits": 22,
+   "lits_found": 22,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/payment-client-match.js",
+   "src_sha256": "06e782722a12d5b57c64b348d85da2e28b7defb86864528fea5b0aff929dfc16",
+   "src_bytes": 1422,
+   "lits": 0,
+   "lits_found": 0,
+   "lit_ratio": null,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/person-identity.js",
+   "src_sha256": "3c5e702d50aca6b91aba4aa72010526988acd41eb4d3727eb9455a9bdddd9f66",
+   "src_bytes": 2774,
+   "lits": 2,
+   "lits_found": 2,
+   "lit_ratio": 1.0,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/policy-lead-links.js",
+   "src_sha256": "508afd774319b961051a5755948ca27934fcc35d56bc8daecbe845f98beb1da7",
+   "src_bytes": 4469,
+   "lits": 25,
+   "lits_found": 21,
+   "lit_ratio": 0.84,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/portal-ai-admin.js",
+   "src_sha256": "34432cfa0370887274d6e5256fd554d0e4f3306ac440b49ff6c36d44f915bd3c",
+   "src_bytes": 3893,
+   "lits": 29,
+   "lits_found": 26,
+   "lit_ratio": 0.8966,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/portal-ai-client-search.js",
+   "src_sha256": "317e28b120e360a43a12ab0a9551ae781fa3595ff4a82fe30a4af812382b132f",
+   "src_bytes": 8934,
+   "lits": 50,
+   "lits_found": 49,
+   "lit_ratio": 0.98,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/portal-ai-data.js",
+   "src_sha256": "1959cb6a995ca94a212f306a07e3f6d189fbc82d1d8d5f7eccc13eacd73e3b82",
+   "src_bytes": 9448,
+   "lits": 143,
+   "lits_found": 141,
+   "lit_ratio": 0.986,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/portal-ai-jobs.js",
+   "src_sha256": "fc31abe5fa784434d4e21c031e663597cbb153cfb3a4aa394973c92dba4118e1",
+   "src_bytes": 4266,
+   "lits": 26,
+   "lits_found": 26,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/portal-ai-memory.js",
+   "src_sha256": "c0e621798e1cc3a76954274eae67ca2a22799d70f370c8760bfc4782d2ae7297",
+   "src_bytes": 4874,
+   "lits": 19,
+   "lits_found": 18,
+   "lit_ratio": 0.9474,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/portal-ai-print-context.js",
+   "src_sha256": "a581f274e77d8519349118793377918bed626f23830e7c97e924f00d4f08bdf3",
+   "src_bytes": 2232,
+   "lits": 7,
+   "lits_found": 7,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/portal-ai.js",
+   "src_sha256": "f31933395f0f17a0d89a0b370337a439a9db0728d5d708b24b8ab931c3b00608",
+   "src_bytes": 16400,
+   "lits": 120,
+   "lits_found": 114,
+   "lit_ratio": 0.95,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/portal-interactions.js",
+   "src_sha256": "00cac257cf2fe4a312b51b3080028e28dfa7d88451e7c664f6994dfcd227cc31",
+   "src_bytes": 1888,
+   "lits": 10,
+   "lits_found": 10,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/portal-message-send.js",
+   "src_sha256": "bc12b275ede55223d7e0c9e736b2e343a90395914a217742dffdb46794dafa41",
+   "src_bytes": 1551,
+   "lits": 8,
+   "lits_found": 8,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/portal-navigation.js",
+   "src_sha256": "6245f1d6b843a5d76f17945fe866ba4d88d93950b07e8910e95529072f0335b7",
+   "src_bytes": 3622,
+   "lits": 34,
+   "lits_found": 33,
+   "lit_ratio": 0.9706,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/portal-session.js",
+   "src_sha256": "083dfaa8298c6a09700438d6192d4ab974d40878b88c4dcba10401b2a4c7697b",
+   "src_bytes": 1984,
+   "lits": 32,
+   "lits_found": 32,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/privacy-consent.js",
+   "src_sha256": "117e57cb3be7353f88af04b3bdac062a5723f3eafb37163f93f5a45615235492",
+   "src_bytes": 10230,
+   "lits": 88,
+   "lits_found": 88,
+   "lit_ratio": 1.0,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/profile-photo-link.js",
+   "src_sha256": "0ccd6e8d63ec96b0738fd2348465aafa204afd6e44c3b3eae23df7fe81abbd1f",
+   "src_bytes": 5106,
+   "lits": 52,
+   "lits_found": 50,
+   "lit_ratio": 0.9615,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/proposal-document-enrichment.js",
+   "src_sha256": "2cee63afdc21ece5d1e134bb07791f6fc4c1ef40111e5a9351e48a720dde7ffe",
+   "src_bytes": 3047,
+   "lits": 21,
+   "lits_found": 20,
+   "lit_ratio": 0.9524,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/public-appearance.js",
+   "src_sha256": "2b9015db7719e6323e3914761adb5789432122d5bdd599556eae9d7a48666954",
+   "src_bytes": 639,
+   "lits": 12,
+   "lits_found": 12,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/public-media.js",
+   "src_sha256": "f3b7d30afd4240df2aa5a30da4feb9d51eb58d49e4b630b23943c58fa2c0e26b",
+   "src_bytes": 5885,
+   "lits": 83,
+   "lits_found": 83,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/public-testimonials.js",
+   "src_sha256": "42fd719bb43138dee47a1332de614220030dffb1bbe13e6b0f509cf515528d6e",
+   "src_bytes": 743,
+   "lits": 5,
+   "lits_found": 5,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/queue-communication.js",
+   "src_sha256": "419ac9261de48f4c039bcfffbaa12693a06d104ac1bafd042a56c45e5f16b6b2",
+   "src_bytes": 4108,
+   "lits": 47,
+   "lits_found": 45,
+   "lit_ratio": 0.9574,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/queue-fairness.js",
+   "src_sha256": "be0c62d88f4d0e088602c62ad73eb336066c300982b66f4107d5775319fd6189",
+   "src_bytes": 2935,
+   "lits": 4,
+   "lits_found": 4,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/queue-recovery.js",
+   "src_sha256": "82179310b5ef3685171afa1254230b56255d4c5657f1ccfd2d3a290f5cbb8b70",
+   "src_bytes": 852,
+   "lits": 6,
+   "lits_found": 6,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/recipient-domain-policy.js",
+   "src_sha256": "43d35ee673cd4538b9ab3337bd896219432ccaef6c38ca3904074d248b7954eb",
+   "src_bytes": 1020,
+   "lits": 3,
+   "lits_found": 3,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/recruitment-identity.js",
+   "src_sha256": "4606082c753cadd6cacb3efd19bcc391c3008ee6e166d779d66d99f837195a42",
+   "src_bytes": 2276,
+   "lits": 12,
+   "lits_found": 12,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/recruitment-intake.js",
+   "src_sha256": "0b3fcf343a57ea338d8c9bc0e20e2d61adb8a54ffa9db0fd78951bacae3feb08",
+   "src_bytes": 4781,
+   "lits": 40,
+   "lits_found": 38,
+   "lit_ratio": 0.95,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/recruitment-media.js",
+   "src_sha256": "f1482f991cdeeab4e9d8473d79d7c8d00e8ac0b73935d4433401a560686f8840",
+   "src_bytes": 7552,
+   "lits": 86,
+   "lits_found": 85,
+   "lit_ratio": 0.9884,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/recruitment-tracking.js",
+   "src_sha256": "6822717fc278deb0c65aadda6506e896480f5930a5f59b167a9785b830da63a8",
+   "src_bytes": 5869,
+   "lits": 79,
+   "lits_found": 79,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/recruitment.js",
+   "src_sha256": "f2306c86f392da5a843a837309e62593e7ca8546822d34235bdd601b7825feb5",
+   "src_bytes": 17351,
+   "lits": 195,
+   "lits_found": 183,
+   "lit_ratio": 0.9385,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/request-outcomes.js",
+   "src_sha256": "22cb2fa2164dda46fce63313ca6212646d5f6e7391ef677c9da23442b338a449",
+   "src_bytes": 1145,
+   "lits": 12,
+   "lits_found": 11,
+   "lit_ratio": 0.9167,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/review-attribution.js",
+   "src_sha256": "c6fcd04a7c5a733de8b57784b29656e91b3dd306f73bda2b457be4dedabf3f2b",
+   "src_bytes": 2742,
+   "lits": 18,
+   "lits_found": 18,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/runtime-failure-code.js",
+   "src_sha256": "93329d4cffb37986b85c987c6d95e4abb4db8a54a5bcafaa4901ce7fc72fc9f1",
+   "src_bytes": 947,
+   "lits": 8,
+   "lits_found": 8,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/security-boundary.js",
+   "src_sha256": "7061de0f966777fe6c484ed427ed7be1312304e8c5a8a73b2a6bee8839ae7fe6",
+   "src_bytes": 4265,
+   "lits": 116,
+   "lits_found": 116,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/security-incidents.js",
+   "src_sha256": "736b09b30a1bc414f68b004e869422f15d008f8f666a2eacff4ad8bbf2d6c91b",
+   "src_bytes": 5570,
+   "lits": 47,
+   "lits_found": 47,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/site-perimeter.js",
+   "src_sha256": "516d3d4abdfc8d5688f822b44e5606bafd5f3b7f618775fa2fa9fbf61bdec6d6",
+   "src_bytes": 2003,
+   "lits": 27,
+   "lits_found": 27,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/smtp-runtime.js",
+   "src_sha256": "948dc737e00a35b2aaad68e8b5ead77e72a74a5126397f5a582388456541b88b",
+   "src_bytes": 1537,
+   "lits": 17,
+   "lits_found": 15,
+   "lit_ratio": 0.8824,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/staff-whatsapp-reuse.js",
+   "src_sha256": "31697bc715c5169c49cc514788ab24ff0d60665b0f382961dc672c3b61f85b91",
+   "src_bytes": 1079,
+   "lits": 8,
+   "lits_found": 7,
+   "lit_ratio": 0.875,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/system-sync-log.js",
+   "src_sha256": "3e6fa4a81638117c2361797c4081e5fe971b21f0d2f487d9bb1cf26c8b044e13",
+   "src_bytes": 9185,
+   "lits": 54,
+   "lits_found": 53,
+   "lit_ratio": 0.9815,
+   "funcs": 9,
+   "funcs_present": 9
+  },
+  {
+   "rel": "worker/test-account-automations.js",
+   "src_sha256": "19b3db04eaba8dbcd21fddbd2e26dd5350b4d51be6465c30a63b0fb961844ef1",
+   "src_bytes": 203,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "worker/testimonial-loading.js",
+   "src_sha256": "078797bcbb4eabf5cdd622a14187ca3dfd0b85ae170bf3b75f66e2282b1fc246",
+   "src_bytes": 1590,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/testimonial-pages.js",
+   "src_sha256": "6e7e3959f70a2c29f9e1fee6c900b3fb6c410964e11bdbdc8212598be8c12cc2",
+   "src_bytes": 11210,
+   "lits": 213,
+   "lits_found": 202,
+   "lit_ratio": 0.9484,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/testimonial-thumbnails.js",
+   "src_sha256": "bee7b734f0c51efaaf5912233cc6b7d7e867a063b0b4ae11e28002fa5fd42908",
+   "src_bytes": 3450,
+   "lits": 42,
+   "lits_found": 42,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/transient-application-mail.js",
+   "src_sha256": "527e1f5466e277f16a4ca370b8d0a597dac989bf81dfa38d7ed2d287c9f7f579",
+   "src_bytes": 250,
+   "lits": 3,
+   "lits_found": 3,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/unified-agenda.js",
+   "src_sha256": "dad65cbb6efb51bc61a861b24b43c196baa4f8b1d48c97dcb489dd8f6dc6df2c",
+   "src_bytes": 2869,
+   "lits": 30,
+   "lits_found": 30,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/us-area-codes.js",
+   "src_sha256": "8efcbed4ccc2a7a7d5560241ae83d92f1fe48d293d59eadefcf3b4ffcc815f37",
+   "src_bytes": 2920,
+   "lits": 0,
+   "lits_found": 0,
+   "lit_ratio": null,
+   "funcs": 0,
+   "funcs_present": 0
+  },
+  {
+   "rel": "worker/user-access.js",
+   "src_sha256": "b8eee49cf3c1ad5985afd1bea2b456786aa7dfcc8f2165e3f716c8f4b7980006",
+   "src_bytes": 13132,
+   "lits": 181,
+   "lits_found": 178,
+   "lit_ratio": 0.9834,
+   "funcs": 8,
+   "funcs_present": 8
+  },
+  {
+   "rel": "worker/user-deletion.js",
+   "src_sha256": "0277daf95f69ca97f9ae9163e60b839a4358d3b3528100ff8c19da0053612928",
+   "src_bytes": 5875,
+   "lits": 57,
+   "lits_found": 57,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/user-roles.js",
+   "src_sha256": "24342f748ad85e11b7286132a64ba7e081bfa79b990a9cf64f471d88eccd7a8a",
+   "src_bytes": 6422,
+   "lits": 65,
+   "lits_found": 62,
+   "lit_ratio": 0.9538,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/vendor/oauth4webapi.mjs",
+   "src_sha256": "72a5f6d84416e92b659c6b8fd837c5fa38d44b7f2e18f91daa1fe57da677c7ad",
+   "src_bytes": 99856,
+   "lits": 595,
+   "lits_found": 461,
+   "lit_ratio": 0.7748,
+   "funcs": 153,
+   "funcs_present": 84
+  },
+  {
+   "rel": "worker/vendor/pdf-lib.mjs",
+   "src_sha256": "c495b03e2b7c5a1010e50688660f30e8ab1171800db1453951e0d00092728911",
+   "src_bytes": 523244,
+   "lits": 1345,
+   "lits_found": 1345,
+   "lit_ratio": 1.0,
+   "funcs": 289,
+   "funcs_present": 286
+  },
+  {
+   "rel": "worker/weekly-automation-copy.js",
+   "src_sha256": "50c9269f83b15f61ce93f6cda20421375ddb99905a35f95b288d0393ac0977e0",
+   "src_bytes": 6767,
+   "lits": 52,
+   "lits_found": 52,
+   "lit_ratio": 1.0,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/weekly-calendar.js",
+   "src_sha256": "7837708ce312465d95b5d0d4d8a4758e847405bc7e86b8f1c59674320d12ec15",
+   "src_bytes": 1206,
+   "lits": 5,
+   "lits_found": 4,
+   "lit_ratio": 0.8,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/welcome-template.js",
+   "src_sha256": "e09105c3d7f2c48cadf4951d06739f30f04a7b396984ac75ba313b4ae7d0d78a",
+   "src_bytes": 1511,
+   "lits": 4,
+   "lits_found": 4,
+   "lit_ratio": 1.0,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/whatsapp-audit.js",
+   "src_sha256": "3f11f1a45d3fc78bfa554d47767f96a33bf30053d4cac51f7a6c696cc8e9f4bb",
+   "src_bytes": 5182,
+   "lits": 25,
+   "lits_found": 23,
+   "lit_ratio": 0.92,
+   "funcs": 4,
+   "funcs_present": 4
+  },
+  {
+   "rel": "worker/whatsapp-automation-pause.js",
+   "src_sha256": "c578931590bd9f40787918d6be920c5badae04d91e611bc9032ab3dbe3368116",
+   "src_bytes": 452,
+   "lits": 1,
+   "lits_found": 1,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp-automations.js",
+   "src_sha256": "83baf45050ad7085fa2486b40be79a9497c8edff770b8cec0bb970fffa852dcc",
+   "src_bytes": 13732,
+   "lits": 118,
+   "lits_found": 112,
+   "lit_ratio": 0.9492,
+   "funcs": 10,
+   "funcs_present": 10
+  },
+  {
+   "rel": "worker/whatsapp-connected-imports.js",
+   "src_sha256": "a250ea56160b4940f0559ef482d762ede608332cc53b03d724a98cb106a98844",
+   "src_bytes": 3144,
+   "lits": 23,
+   "lits_found": 22,
+   "lit_ratio": 0.9565,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp-contact-names.js",
+   "src_sha256": "46ebc6ac3abc72ededbc4056990f4698c7554bdf8e145178c5e8143b671925f7",
+   "src_bytes": 891,
+   "lits": 4,
+   "lits_found": 4,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp-delivery-history.js",
+   "src_sha256": "89f126fb66f35fdb109b7bc86b195b03394d7ec83a04be11bdccb8a925877cdc",
+   "src_bytes": 1923,
+   "lits": 22,
+   "lits_found": 22,
+   "lit_ratio": 1.0,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/whatsapp-leads.js",
+   "src_sha256": "d853c49843104fe2871cadcff863fa89755f6c13a7c7711515f35d745cc3cfef",
+   "src_bytes": 7137,
+   "lits": 76,
+   "lits_found": 74,
+   "lit_ratio": 0.9737,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp-modes.js",
+   "src_sha256": "6b06268b2f5aaaca7b1b8e917badf8798441770369e842fe62c80e3cb3b2a09e",
+   "src_bytes": 2578,
+   "lits": 39,
+   "lits_found": 38,
+   "lit_ratio": 0.9744,
+   "funcs": 3,
+   "funcs_present": 3
+  },
+  {
+   "rel": "worker/whatsapp-personalization.js",
+   "src_sha256": "5a7f01e9c75ee67abb496298c4105f95f993456839bd571d84d9445b8df2c324",
+   "src_bytes": 4698,
+   "lits": 41,
+   "lits_found": 33,
+   "lit_ratio": 0.8049,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/whatsapp-portal-access.js",
+   "src_sha256": "993f610f7134f885d3ab6a2fce37dd3b2752bd20ec25de50d69030a519e2c9e6",
+   "src_bytes": 3950,
+   "lits": 34,
+   "lits_found": 31,
+   "lit_ratio": 0.9118,
+   "funcs": 2,
+   "funcs_present": 2
+  },
+  {
+   "rel": "worker/whatsapp-referrals.js",
+   "src_sha256": "bee0cd207161a50a7fb9ed92f441bc9e414e97103b9afebb36d79ce46d7f8036",
+   "src_bytes": 10111,
+   "lits": 77,
+   "lits_found": 76,
+   "lit_ratio": 0.987,
+   "funcs": 5,
+   "funcs_present": 5
+  },
+  {
+   "rel": "worker/whatsapp-send-completion.js",
+   "src_sha256": "4630039db88e2766feed9c28370d0cea4a093d58aea7424c3d1158b540ec39bc",
+   "src_bytes": 592,
+   "lits": 2,
+   "lits_found": 2,
+   "lit_ratio": 1.0,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp-send-only-page.js",
+   "src_sha256": "08243598747ae2a27f3be9c39bb0f33b73530547e33b0707d17c62d648aa9758",
+   "src_bytes": 1518,
+   "lits": 15,
+   "lits_found": 14,
+   "lit_ratio": 0.9333,
+   "funcs": 1,
+   "funcs_present": 1
+  },
+  {
+   "rel": "worker/whatsapp.js",
+   "src_sha256": "15876816e74d8ba07dbcda9fca32e79c50f3c838752402d451723cbbe343b281",
+   "src_bytes": 6703,
+   "lits": 121,
+   "lits_found": 116,
+   "lit_ratio": 0.9587,
+   "funcs": 1,
+   "funcs_present": 1
+  }
+ ]
+}
