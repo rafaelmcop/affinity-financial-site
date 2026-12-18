@@ -33,3 +33,10 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - O código pendente NÃO está nesta branch. Não é possível reaproveitar resultados antigos como validação do código ausente. Recuperar uma cópia ou reconstruir em tarefa separada antes de abrir PR funcional.
 - Nenhum merge, mudança de infraestrutura ou deploy. Equivalência com v812 não demonstrada; continua pré-requisito de publicação.
 - Validação deste registro: leitura dos três documentos da PR #22, PRs abertas, fetch da origem e conferência da base. Apenas documentação; testes funcionais não executados nesta rodada.
+
+## Equivalência e reconstrução — Muse (2026-12-18)
+
+- Tarefa: comparação `recovered-live/` × produção v812 e plano de reconstrução das alterações perdidas do Codex, aprovados por Rafael (merge #22/#23 + reconstrução; publicação NÃO aprovada).
+- Branch: `claude/equivalencia-producao` (PR draft com `EQUIVALENCIA-PRODUCAO.md` + este registro). Arquivos reservados: `EQUIVALENCIA-PRODUCAO.md`, `TAREFAS.md`. Nenhum arquivo de código tocado.
+- Resultado resumido: 199/199 módulos do bundle presentes no repo, rotas e bindings equivalentes; artefato byte a byte, hash de assets e testes de browser ainda pendentes — não publicar do repo ainda.
+- Divisão proposta da reconstrução (detalhe no relatório): Codex assume preview PDF copiável, retenção criptografada e Field Training em branches `codex/*` separadas; Muse assume autocomplete de endereço (`claude/autocomplete-endereco`) e equivalência de artefato (`claude/equivalencia-artefato`). Aguardando revisão cruzada do Codex e OK de Rafael para merge de funcionalidade/publicação.
