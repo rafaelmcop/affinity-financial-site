@@ -29,8 +29,8 @@
    `client/public/media/`:
    - `Video1_fc21905a.mp4`: 13,9 MB → 4,2 MB
    - `Video2_6ce7e650.mp4`: 14,1 MB → 4,9 MB
-   - `talita2_ba4e0112.mp4`: 20,1 MB → 2,6 MB
-   - Total: **48,2 MB → 11,8 MB (−76%)**
+   - `talita2_ba4e0112.mp4`: 20,1 MB → 8,0 MB
+   - Total: **48,2 MB → 17,1 MB (−65%)**
    Os arquivos binários não vão nesta PR (limite da ferramenta de push);
    comando para reproduzir:
    `ffmpeg -i <in> -c:v libx264 -crf 28 -preset slow -profile:v high -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart <out>`
