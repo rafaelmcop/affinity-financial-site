@@ -1,3 +1,7 @@
+// Fase 2 (velocidade): páginas internas (admin/agentes/afiliados) via
+// lazy() — o visitante da home não baixa mais o código dos portais.
+// Só entra em produção após sincronizar a fonte atual para o GitHub.
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -6,29 +10,30 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import Home from "./pages/Home";
-import AffiliateLogin from "./pages/AffiliateLogin";
-import AffiliateRegister from "./pages/AffiliateRegister";
-import AffiliateDashboard from "./pages/AffiliateDashboard";
-import AdminLogin from "./pages/AdminLogin";
-import AdminDashboard from "./pages/AdminDashboard";
-import SmtpConfig from "./pages/SmtpConfig";
-import ResetPassword from "./pages/ResetPassword";
-import AdminTestimonials from './pages/AdminTestimonials';
-import AdminCrm from './pages/AdminCrm';
-import ReviewPage from './pages/ReviewPage';
-import AdminReviews from './pages/AdminReviews';
-import AgentLogin from './pages/AgentLogin';
-import AdminAffiliateLeads from './pages/AdminAffiliateLeads';
-import AgentDashboard from './pages/AgentDashboard';
-import AgentPolicies from './pages/AgentPolicies';
-import AgentTasks from './pages/AgentTasks';
-import AgentMessages from './pages/AgentMessages';
-import AgentClients from './pages/AgentClients';
-import AgentSettings from './pages/AgentSettings';
-import AdminUsers from './pages/AdminUsers';
+const AffiliateLogin = lazy(() => import("./pages/AffiliateLogin"));
+const AffiliateRegister = lazy(() => import("./pages/AffiliateRegister"));
+const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard"));
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const SmtpConfig = lazy(() => import("./pages/SmtpConfig"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const AdminTestimonials = lazy(() => import("./pages/AdminTestimonials"));
+const AdminCrm = lazy(() => import("./pages/AdminCrm"));
+const ReviewPage = lazy(() => import("./pages/ReviewPage"));
+const AdminReviews = lazy(() => import("./pages/AdminReviews"));
+const AgentLogin = lazy(() => import("./pages/AgentLogin"));
+const AdminAffiliateLeads = lazy(() => import("./pages/AdminAffiliateLeads"));
+const AgentDashboard = lazy(() => import("./pages/AgentDashboard"));
+const AgentPolicies = lazy(() => import("./pages/AgentPolicies"));
+const AgentTasks = lazy(() => import("./pages/AgentTasks"));
+const AgentMessages = lazy(() => import("./pages/AgentMessages"));
+const AgentClients = lazy(() => import("./pages/AgentClients"));
+const AgentSettings = lazy(() => import("./pages/AgentSettings"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 
 function Router() {
   return (
+    <Suspense fallback={null}>
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/avaliar" component={ReviewPage} />
@@ -61,6 +66,7 @@ function Router() {
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
+    </Suspense>
   );
 }
 
