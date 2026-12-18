@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Affinity · Conector Five Rings",
+  "name": "Affinity Integracao",
   "version": "1.1.3",
-  "description": "Leitura de clientes, apólices, agentes e créditos na sessão Five Rings do próprio navegador.",
+  "description": "Lê dados autorizados dos portais conectados e atualiza o portal Affinity, sem alterar os dados na origem.",
   "host_permissions": [
     "https://portal.fiveringsfinancial.com/*",
     "https://www.affinityfc.org/*",

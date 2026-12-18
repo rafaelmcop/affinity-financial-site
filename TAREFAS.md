@@ -33,3 +33,12 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - O código pendente NÃO está nesta branch. Não é possível reaproveitar resultados antigos como validação do código ausente. Recuperar uma cópia ou reconstruir em tarefa separada antes de abrir PR funcional.
 - Nenhum merge, mudança de infraestrutura ou deploy. Equivalência com v812 não demonstrada; continua pré-requisito de publicação.
 - Validação deste registro: leitura dos três documentos da PR #22, PRs abertas, fetch da origem e conferência da base. Apenas documentação; testes funcionais não executados nesta rodada.
+
+## Renomear conector — Codex
+
+- Branch: `codex/nome-conector-affinity`; PR #26 para `integracao`; estado: em revisão — versão 1.1.7 preparada, não enviada à loja.
+- Nome solicitado: **Affinity Integracao**. Inclui o título e a explicação na página `recovered-live/public/five-rings-connector.html`. Explicar leitura dos portais de origem e atualização somente do portal Affinity.
+- Arquivos reservados: `integrations/five-rings-store/{build.mjs,listing.md,consent.html,consent.js,store-setup.js}`, manifests em `integrations/{five-rings-browser,national-life-browser}/`, pacotes ZIP correspondentes em `recovered-live/public/`, `recovered-live/five-rings-store.test.mjs` e este registro.
+- Não altera os leitores, domínios, permissões, APIs, autocomplete ou equivalência do Muse. Sem merge/deploy/publicação na loja nesta tarefa; submissão depende de revisão e aprovação do Rafael.
+
+- Validação da renomeação: 14 testes específicos aprovados; leitores e permissões dos dois ZIPs comparados com a base e idênticos. Suíte completa local e CI em verificação; não há aprovação de publicação. Reversão: revert dos commits da PR #26.

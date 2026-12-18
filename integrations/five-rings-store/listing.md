@@ -1,3 +1,25 @@
+# Chrome Web Store — Affinity Integracao
+
+## Atualização 1.1.7 — preparada, ainda não enviada à loja
+
+Nome: Affinity Integracao
+
+Descrição curta: Lê dados autorizados dos portais conectados e atualiza o portal Affinity, sem alterar os dados na origem.
+
+Descrição para a loja:
+
+O Affinity Integracao mantém os dados do seu portal Affinity atualizados a partir das contas que você está autorizado a acessar nos portais conectados.
+
+O acesso aos portais de origem é somente leitura: a extensão não cadastra, edita ou exclui informações nesses portais. Os dados lidos são enviados e gravados na sua conta autorizada no portal Affinity, respeitando as permissões de acesso.
+
+A leitura pode incluir clientes, contatos, equipe, produção e informações de apólices disponíveis na conta conectada. Os campos disponíveis dependem do portal e das permissões do usuário.
+
+Faça o login e as verificações de segurança diretamente no portal de origem. O conector não coleta senhas, códigos de verificação ou cookies e não contorna autenticação multifator nem reCAPTCHA. Mantenha o navegador, uma aba Affinity e as sessões de origem abertos durante a sincronização. Gerencie o acesso aos dados pelo ícone da extensão.
+
+Integração independente da Affinity, sem fornecimento ou endosso das empresas responsáveis pelos portais conectados. Os endereços técnicos de acesso continuam declarados nas permissões do navegador e na política de privacidade.
+
+## Histórico técnico anterior (não usar como texto da loja)
+
 # Chrome Web Store — Affinity Carrier Connector
 
 Verificado na loja oficial em 8 de dezembro de 2026: a versão publicada é 1.1.3, atualizada em 1 de dezembro de 2026. A versão 1.1.4 foi enviada para análise em 8 de dezembro e retirada para incorporar a identificação automática. A versão 1.1.5 foi enviada para análise. O pacote 1.1.6 acrescenta leitura National Life em janela técnica minimizada e login em pop-up; seu envio e status precisam ser conferidos.

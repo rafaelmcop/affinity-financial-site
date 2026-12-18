@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Affinity \u00b7 National Life Preview",
+  "name": "Affinity Integracao",
   "version": "0.6.0",
   "permissions": [
     "scripting"
@@ -25,5 +25,6 @@
         "affinity-pilot.js"
       ]
     }
-  ]
+  ],
+  "description": "Lê dados autorizados dos portais conectados e atualiza o portal Affinity, sem alterar os dados na origem."
 }
