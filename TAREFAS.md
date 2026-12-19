@@ -106,3 +106,4 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Publicação do nome autorizada por Rafael para esta funcionalidade; rollback republicar v815. Estado: preparado/em análise até CI verde e deploy verificado; desenho aguardando aprovação de Rafael (e revisão cruzada Codex/Claude) antes de implementar a tela.
 
 - Requisitos adicionais de Rafael (2026-12-19 02:14 ET) incorporados ao desenho: som ao chegar mensagem nova, badge com contagem de não lidas no balão, filtro de não lidas e arquivadas separadas das ativas ("mensagens adequadas" ditado, interpretado como arquivadas — confirmar com ele), nas duas abas. Estado atual registrado: Messenger já tem som/badge/filtro; tela de WhatsApp não tem filtro de não lidas nem arquivadas; arquivadas é novo nas duas.
+- Modo mudo por agente (Rafael, 2026-12-19 02:14 ET) incorporado ao desenho: ligar/desligar fácil na tela de mensagens, preferência persistida por agente, badge de não lidas continua no mudo.

@@ -110,3 +110,7 @@ Valem para a tela unificada inteira (aba Equipe e aba WhatsApp):
   reaproveitando o mecanismo que já funciona no Messenger.
 - Arquivadas é item novo nas duas abas: precisa de marcação por conversa
   (por agente), sem apagar mensagem nenhuma.
+5. **Modo mudo por agente** (Rafael, 2026-12-19 02:14 ET) — opção fácil de
+   ligar/desligar na própria tela de mensagens para o portal não emitir
+   sons; preferência de cada agente, persistida entre sessões. No mudo, o
+   badge de não lidas continua aparecendo normalmente — só o som desliga.
