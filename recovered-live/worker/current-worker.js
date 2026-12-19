@@ -11,6 +11,7 @@ import {crmAccountScope} from './crm-portal-scope.js';
 import {clientReference,resolveClientReference} from './crm-client-reference.js';
 import {knownAddressSuggestions} from './address-suggestions.js';
 import {savePortalMessage} from './portal-message-send.js';
+import {assistantWhatsappAudio} from './assistant-messenger-whatsapp.js';
 import {persistentAiQuery} from './portal-ai-jobs.js';
 import {referralRoute,runReferralQueues} from './whatsapp-referrals.js';
 import {runTeamReplyAlerts} from './agent-team-reply-preferences.js';
@@ -47047,6 +47048,7 @@ Affinity Financial Consulting`,
   }
   if ([
     "crm.internalMessages",
+    "crm.internalMessageAudio",
     "crm.sendInternalMessage",
     "crm.markInternalMessagesRead",
     "crm.internalUnreadCount",
@@ -47082,6 +47084,11 @@ Affinity Financial Consulting`,
         rows.results.map((row) => ({ ...row, id: Number(row.id) }))
       );
     }
+    if (name === "crm.internalMessageAudio") {
+      const audio = await assistantWhatsappAudio(env,{messageId:Number(input.messageId),viewer:adminEmail.toLowerCase()});
+      if (!audio) return trpcError("Áudio não disponível", "NOT_FOUND", 404);
+      return trpcResult(audio);
+    }
     if (name === "crm.sendInternalMessage") {
       const body = String(input.body || "").trim();
       if (!body || body.length > 1e4)
@@ -47094,7 +47101,7 @@ Affinity Financial Consulting`,
         if (!peer)
           return trpcError("Agente destinat\xE1rio inv\xE1lido", "NOT_FOUND", 404);
       }
-      await savePortalMessage(env,{sender:adminEmail.toLowerCase(),recipient,body,mode,requestId:input.requestId});
+      await savePortalMessage(env,{sender:adminEmail.toLowerCase(),recipient,body,mode,requestId:input.requestId,attachment:(mode==='agent'&&input.attachment&&typeof input.attachment==='object'&&typeof input.attachment.data==='string'&&input.attachment.data.length<=22000000)?{filename:String(input.attachment.filename||'arquivo').slice(0,240),mime:String(input.attachment.mime||'application/octet-stream').slice(0,100),data:input.attachment.data,voice:!!input.attachment.voice}:null});
       return trpcResult({ success: true });
     }
     if (name === "crm.markInternalMessagesRead") {

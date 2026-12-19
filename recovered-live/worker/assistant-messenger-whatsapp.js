@@ -112,7 +112,17 @@ export async function syncAssistantWhatsappInbound(env,owner,{audit=null}={}){
     if(matches.length!==1)continue; // ambiguo ou desconhecido: nao entrega
     const assistant=matches[0];
     const kind=message.mediaKind||null;
-    const audioData=kind==='audio'&&(message.data||message.mediaData)?String(message.data||message.mediaData):null;
+    let audioData=kind==='audio'&&(message.data||message.mediaData)?String(message.data||message.mediaData):null;
+    if(kind==='audio'&&!audioData&&message.mediaState==='ready'){
+     // Ponte guarda os bytes e serve em /media?id=; busca para o player.
+     // Se a ponte recusar (modo send), fica so o registro no Messenger.
+     try{
+      const mediaUrl=new URL('/media',env.WHATSAPP_BRIDGE_URL);
+      mediaUrl.searchParams.set('id',String(message.id));
+      const mr=await bridgeFetch(env)(mediaUrl,{headers:{authorization:await authorization(env,owner)},signal:AbortSignal.timeout(15000)});
+      if(mr.ok){const buf=new Uint8Array(await mr.arrayBuffer());if(buf.length&&buf.length<=16*1024*1024){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));audioData=btoa(bin);}}
+     }catch{}
+    }
     const body=String(message.body||'').trim()||(kind==='audio'?'[áudio recebido no WhatsApp]':kind?`[arquivo recebido no WhatsApp: ${message.filename||kind}]`:'[mensagem recebida no WhatsApp]');
     const marker=await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(owner,direction,externalId,status,mediaKind,filename,audioMime,audioData,expiresAt) VALUES(?,'in',?,'received',?,?,?,?,datetime('now','+7 days'))")
      .bind(owner,String(message.id).slice(0,300),kind,message.filename||null,audioData?(message.mime||'audio/ogg'):null,audioData).run();
