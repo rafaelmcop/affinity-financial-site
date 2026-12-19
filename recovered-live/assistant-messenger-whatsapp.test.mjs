@@ -22,10 +22,14 @@ test('dispatch only to linked assistant with whatsapp; other agent and agent-pee
   const ok=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Olá',messageId:1,transport});
   assert.equal(ok.status,'sent');assert.equal(sent.length,1);
   assert.equal(sent[0].chat,'18575550100@c.us');assert.match(sent[0].text,/Portal Affinity/);assert.match(sent[0].text,/Olá/);
+  // A ponte recusa requestId fora do formato UUID (36 chars) no preflight.
+  assert.match(sent[0].requestId,/^[-a-f0-9]{36}$/);
+  const prefixed=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Oi',messageId:9,requestId:'portal-6ddfb956-deb4-428c-a4a7-5cc6df5761d1',transport});
+  assert.equal(prefixed.status,'sent');assert.equal(sent[1].requestId,'6ddfb956-deb4-428c-a4a7-5cc6df5761d1');
   const wrongAgent=await dispatchAssistantWhatsapp(f.env,{sender:'b@example.invalid',recipient:'assistant@example.invalid',body:'Oi',messageId:2,transport});
   assert.equal(wrongAgent.status,'skipped');
   const agentPeer=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'b@example.invalid',body:'Oi',messageId:3,transport});
-  assert.equal(agentPeer.status,'skipped');assert.equal(sent.length,1);
+  assert.equal(agentPeer.status,'skipped');assert.equal(sent.length,2);
  }finally{f.close();}
 });
 

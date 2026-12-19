@@ -48,6 +48,9 @@ export const digitsOf=value=>{const n=String(value||'').replace(/@.*$/,'').repla
 // vinculada. Retorna {status:'sent'|'skipped'|'failed',...}; nunca lanca por
 // falha de entrega (a mensagem do Messenger nao se perde).
 export async function dispatchAssistantWhatsapp(env,{sender,recipient,body,messageId=null,attachment=null,requestId=null,transport=null}){
+ // A ponte exige requestId em formato UUID (36 chars); prefixos como
+ // "portal-" fazem o /send recusar no preflight (400) sem enfileirar.
+ const rid=/^[a-f0-9-]{36}$/.test(String(requestId||'').replace(/^portal-/i,''))?String(requestId).replace(/^portal-/i,''):crypto.randomUUID();
  try{
   const target=await assistantWhatsappTarget(env,sender,recipient);
   if(!target)return{status:'skipped',reason:'sem_vinculo_ou_numero'};
@@ -55,7 +58,6 @@ export async function dispatchAssistantWhatsapp(env,{sender,recipient,body,messa
   await assistantMessengerWhatsappSchema(env);
   const phone=digitsOf(target.whatsappPhone);
   if(!/^\d{8,15}$/.test(phone))return{status:'failed',error:'numero_invalido'};
-  const rid=requestId||('portal-msg-'+(messageId??crypto.randomUUID()));
   const text=attachment?(body||''):'💬 Portal Affinity\n'+body;
   const payload={manual:true,chat:phone+'@c.us',text,requestId:rid,...(attachment?{media:{kind:attachment.voice?'audio':(/^image\//.test(attachment.mime||'')?'image':'file'),mime:attachment.mime,filename:attachment.filename||'',data:attachment.data,voice:!!attachment.voice}}:{})};
   const send=transport||((url,options)=>meetingSendTransport(url,options));
@@ -67,7 +69,7 @@ export async function dispatchAssistantWhatsapp(env,{sender,recipient,body,messa
   try{
    await assistantMessengerWhatsappSchema(env);
    await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(messageId,owner,direction,externalId,status,error) VALUES(?,?,'out',?,'failed',?)")
-    .bind(messageId,String(sender).toLowerCase(),requestId||('portal-msg-'+(messageId??'sem-id')),String(error?.code||'send_failed').slice(0,80)).run();
+    .bind(messageId,String(sender).toLowerCase(),rid,(String(error?.code||'send_failed')+(error?.status?':'+error.status:'')+':'+String(error?.message||'').replace(/\b\d{8,}\b/g,'[id]')).slice(0,200)).run();
   }catch{}
   return{status:'failed',error:String(error?.code||'send_failed')};
  }
