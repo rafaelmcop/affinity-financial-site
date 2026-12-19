@@ -222,3 +222,45 @@ entre agentes, permissão de download, e teste de transporte com número de
 teste autorizado. Revisão cruzada antes de merge; publicação somente após
 equivalência v812, workflow de segurança verde no commit exato e OK
 expresso de Rafael, com rollback registrado.
+
+## Implementação sobre a cópia atual — 2026-12-18 20:35 ET
+
+Decisão de Rafael: fazer a partir do atual, sem regredir nada; publicação
+autorizada ao terminar ("assim que terminar pode publicar"), condicionada a
+equivalência/não-regressão provada, testes verdes e rollback v812 pronto.
+
+Implementado nesta branch:
+- `worker/assistant-messenger-whatsapp.js` (novo): disparo
+  Messenger→WhatsApp da assistente vinculada (sessão por agente
+  `agent-team-<hash>`, origem discreta "💬 Portal Affinity", anexo só
+  passagem sem retenção, falha registrada sem perder a mensagem) e retorno
+  WhatsApp→Messenger (auditoria da sessão do agente, casamento único de
+  telefone com assistente vinculada a ele, dedupe por externalId, áudio
+  guardado temporariamente p/ player quando a ponte entrega os bytes).
+- Gancho em `worker/portal-message-send.js`: `savePortalMessage` em modo
+  `agent` dispara após gravar (retorna o id); modo `assistant`/`admin` não
+  dispara. Gancho em `worker/assistant-chat.js`: `chatSummaries` sincroniza
+  o retorno (falha da ponte não quebra o Messenger).
+- UI `public/internal-messenger.js`: botão de anexo e gravação de áudio
+  (MediaRecorder), envio como `attachment` no mesmo RPC.
+- Testes `assistant-messenger-whatsapp.test.mjs` (4) + `assistant-chat`
+  (6) verdes; `assistants.test.mjs` 18/19 (1 falha ENOENT
+  `current-worker.js` ausente no checkout parcial, pré-existente).
+
+Decisões técnicas reversíveis adotadas sem travar: campo opcional, sessão
+por agente, origem discreta, expiração do áudio recebido em 7 dias.
+
+Pendências honestas antes de publicar:
+1. `crm.sendInternalMessage` em `worker/current-worker.js` precisa repassar
+   `input.attachment` a `savePortalMessage` (arquivo grande demais p/ o
+   conector baixar/editar nesta rodada) — sem isso, texto dispara, anexo
+   ainda não chega ao servidor.
+2. Player do áudio recebido depende de a ponte (`services/whatsapp`)
+   entregar os bytes na auditoria; hoje ela devolve só metadados
+   (mime/filename/mediaKind). Sem bytes, fica "[áudio recebido no WhatsApp]".
+3. Sessão por agente exige cada agente conectar o próprio WhatsApp de
+   agentes (QR); hoje só a sessão do Rafael existe.
+4. Equivalência artefato×v812 (build wrangler + diff + assets + deploy de
+   teste) continua pendente na PR #25; publicar do repo sem isso pode
+   regredir — exatamente o que Rafael proibiu. Rollback pronto: republicar
+   a v812 (bundle no repo privado).
