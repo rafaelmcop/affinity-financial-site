@@ -6,7 +6,9 @@ direto ao WhatsApp dela; se ela responder no WhatsApp, a resposta chega
 também no Messenger do portal. **Somente a assistente vinculada ao agente**
 tem essa integração. O agente também quer **enviar arquivos** por ali.
 
-Estado: **preparado/em análise**. Nada implementado, nenhum deploy.
+Estado: **preparado/em análise**. Campo de WhatsApp na ficha implementado na
+branch (ver §1); disparo/retorno/arquivos/áudio desenhados, pendentes.
+Nenhum deploy.
 Publicação só após equivalência recovered-live × v812 (PR #25), testes
 verdes, revisão cruzada e OK expresso de Rafael.
 
@@ -48,14 +50,34 @@ verdes, revisão cruzada e OK expresso de Rafael.
 
 ## Desenho proposto
 
-### 1. Número da assistente (pré-requisito)
+### 1. Número da assistente — IMPLEMENTADO na branch (2026-12-18)
 
-Adicionar `whatsappPhone` a `portalAssistants` (migração aditiva), editável
-na ficha da assistente pelo agente/admin, validado (8–15 dígitos, DDD).
-Alternativa: derivar do status da sessão WhatsApp dela — mais frágil
-(sessão pode cair/trocar) e mistura identidade; cadastro explícito é a
-fonte de verdade. Sem número cadastrado, a conversa fica só no Messenger
-(com aviso discreto na UI).
+Decisão de Rafael (20:29–20:30 ET): o campo fica na ficha do assistente,
+junto de nome completo, e-mail, senha e permissões, e é pedido também no
+cadastro de nova assistente, para todos os agentes — o portal não pergunta
+toda vez, já dispara para o número guardado.
+
+Implementado: coluna `whatsappPhone` em `portalAssistants` (migração
+aditiva em `assistantsSchema`), campo "WhatsApp da assistente" no diálogo
+de cadastro/edição (`assistant-management.html/.js`, vale para agente e
+Admin), validação/normalização server-side
+(`normalizeAssistantWhatsappPhone`: vazio = integração desligada sem travar
+o cadastro; EUA sem código ganha +1; Brasil DDD+celular ganha +55; com
+`+`/`00` aceita internacional 8–15 dígitos; inválido = erro sem ecoar o
+número). Persistência no mesmo cadastro (criar, editar, converter,
+reativar). Isolamento: número visível/editável só para Admin e agente
+responsável (owner); outro agente vinculado vê apenas "WhatsApp
+cadastrado" e não altera (mesma regra do cadastro compartilhado). Número
+fora de logs e do `TAREFAS.md`. Leitura pelo fluxo:
+`assistantWhatsappTarget(env, owner, peerEmail)` em
+`worker/assistant-chat.js` — só retorna se houver vínculo ativo daquele
+agente com aquela assistente e número cadastrado; sem número, conversa
+fica só no portal. Testes em `assistants.test.mjs` (normalização,
+persistência, escopo owner/admin/outro agente, inválido, vazio desliga).
+
+Pergunta pendente para Rafael: o campo deve ser **obrigatório** no
+cadastro de nova assistente? Por ora é opcional (vazio desliga a entrega
+no WhatsApp, sem travar o cadastro) — não presumido.
 
 ### 2. Envio Messenger → WhatsApp
 
@@ -87,28 +109,63 @@ com link — nunca transcrever sem pedido.
 
 ### 4. Arquivos nos dois sentidos
 
-- Nova tabela `portalMessageAttachments(id, messageId, objectKey, filename,
-  mime, size, createdAt)`; arquivos em bucket R2 **privado** (não
-  `PUBLIC_MEDIA`), download só autenticado e só para os dois participantes
-  da conversa (checagem de vínculo a cada download).
+- **Decisão de Rafael (20:30 ET): arquivo NÃO fica salvo no portal nem tem
+  retenção longa** — fica salvo no WhatsApp da pessoa (serviço padrão do
+  WhatsApp); PDF/documento que importa já fica na ficha quando for o caso.
+  Anexo no Messenger é só **passagem** para o WhatsApp da assistente:
+  armazenamento temporário mínimo só para o envio (ex.: objeto temporário
+  privado ou memória/stream), **apagado logo após a entrega confirmada**
+  (e em caso de falha, após o reenvio manual ou prazo curto de expiração),
+  sem link público em nenhum momento. No Messenger fica só o registro da
+  mensagem ("arquivo enviado: nome"), sem o arquivo para baixar depois.
 - UI do Messenger: botão de anexo (upload multipart com limite de tamanho
   e lista de tipos: PDF, imagens, documentos comuns; validar bytes como
   em `recruitment-media.js`). Ao enviar para a assistente, o arquivo vai
   ao WhatsApp dela pela ponte (mídia/documento com legenda = texto da
   mensagem). Limites do WhatsApp/ponte respeitados com erro claro.
-- Arquivo recebido dela no WhatsApp: baixar da ponte, guardar no R2
-  privado e anexar à mensagem espelhada no Messenger.
-- Retenção/exclusão: definir prazo e o que acontece ao apagar a mensagem
-  (soft delete atual) — decisão de Rafael (arquivos de clientes podem
-  passar por aqui; privacidade manda reter pouco e nunca expor link
-  público).
+- Arquivo recebido dela no WhatsApp: espelhar a mensagem no Messenger com
+  nome/tipo; o arquivo em si fica no WhatsApp dela (sem cópia duradoura no
+  portal), salvo o áudio do §4.1, que precisa tocar no Messenger.
+- Retenção: nenhuma retenção duradoura de anexos (decisão acima); tipos e
+  tamanho máximo seguem limitados pelo WhatsApp/ponte, com erro claro.
+
+### 4.1 Áudio nos dois sentidos (decisão de Rafael, 20:30 ET)
+
+- **Recebido**: áudio que a assistente mandar no WhatsApp aparece no
+  Messenger do portal com **player** para o agente escutar direto ali.
+  Isso exige guardar o áudio ao menos temporariamente de forma privada e
+  autenticada (só os dois participantes), com expiração curta — exceção
+  mínima à regra de não reter, só para reprodução; prazo exato a definir
+  com Rafael. Sem transcrição (não pedida).
+- **Enviado**: botão de **gravar áudio no Messenger** (MediaRecorder no
+  navegador), prévia/ouvir antes de enviar, e envio como mensagem de voz
+  ao WhatsApp dela pela ponte; no portal fica o registro da mensagem, sem
+  retenção duradoura do arquivo após a entrega.
+- Formatos: gravar em opus/webm ou mp4 conforme o navegador e converter
+  se a ponte/WhatsApp exigir (PTT/ogg-opus); validar tamanho/duração.
 
 ### 5. Permissões e isolamento
 
-- Hoje o WhatsApp de agentes é só do Rafael. Para valer para qualquer
-  agente, cada agente precisaria da própria sessão/número de agentes —
-  mudança grande. **Fase 1: só Rafael ↔ assistente dele** (Beatriz),
-  usando a sessão atual. Generalizar depois, se Rafael quiser.
+- **Decisão de Rafael (20:30 ET): a função é para TODOS os agentes**, não
+  só ele. Cada agente conversa pelo chat do portal com a própria
+  assistente e a mensagem chega no chat do portal dela **e** no WhatsApp
+  dela (porque às vezes ela não está online) — entrega dupla.
+- Ponto de atenção técnico: hoje o WhatsApp de agentes (ponte) é uma
+  sessão só, do Rafael. Para todos os agentes há dois caminhos:
+  (a) **sessão por agente** — cada agente conecta o próprio número de
+  agentes (QR), o disparo sai do número dele e a resposta dela volta para
+  essa sessão; isolamento natural, mas exige conectar/manter N sessões e
+  cada agente ter número disponível; (b) **sessão compartilhada** da
+  Affinity disparando para todas as assistentes — mais simples de operar,
+  mas a assistente recebe de um número central (não do agente), respostas
+  precisam casar telefone→assistente→agente sem vazar entre agentes, e
+  uma assistente vinculada a dois agentes fica ambígua no retorno.
+  Recomendação técnica: (a) sessão por agente, reaproveitando o mecanismo
+  de sessão por usuário que já existe para assistentes/afiliados, com
+  fila/status por agente; (b) só como transição, com prefixo de origem
+  obrigatório e retorno só quando o casamento for único. **Decisão de
+  Rafael pendente** entre (a) e (b) — não presumida; o campo na ficha e a
+  leitura por vínculo já servem aos dois caminhos.
 - A integração só dispara para destinatário que é assistente vinculada
   ativa do remetente (`assistantAgentAccess`); conversa agente↔agente e
   admin continuam só no Messenger, como pedido ("somente a assistente").
@@ -143,15 +200,19 @@ com link — nunca transcrever sem pedido.
 
 ## Decisões de Rafael
 
-1. Número de WhatsApp da Beatriz: cadastrar na ficha dela (recomendado) —
-   ele confirma o número no cadastro.
-2. Escopo fase 1 só Rafael↔Beatriz, ou já desenhar para todos os agentes
-   (exige sessão de agentes por agente)?
+1. ~~Número na ficha~~ — decidido e implementado (campo na ficha e no
+   cadastro, para todos os agentes). Pendente: campo obrigatório ou
+   opcional no cadastro? (hoje opcional; vazio desliga)
+2. ~~Escopo~~ — decidido: todos os agentes, entrega dupla portal+WhatsApp.
+   Pendente técnico: sessão de WhatsApp de agentes por agente (recomendado)
+   ou sessão compartilhada da Affinity?
 3. Prefixo de origem no WhatsApp dela ("Portal Affinity — Rafael:") ou
-   mensagem limpa?
-4. Arquivos: tipos e tamanho máximo; retenção (ex.: 90 dias) e apagar
-   junto com a mensagem?
-5. Áudio dela no WhatsApp: só anexar no Messenger ou também transcrever?
+   mensagem limpa? (obrigatório se a sessão for compartilhada)
+4. ~~Arquivos/retenção~~ — decidido: anexo é só passagem, sem retenção
+   duradoura no portal; fica no WhatsApp da pessoa.
+5. ~~Áudio~~ — decidido: player no Messenger para áudio recebido e
+   gravação no Messenger para enviar; sem transcrição. Pendente: prazo de
+   expiração do áudio recebido guardado só para reprodução.
 
 ## Implementação (quando aprovada)
 

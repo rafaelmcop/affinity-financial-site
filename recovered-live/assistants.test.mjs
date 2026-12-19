@@ -32,3 +32,48 @@ test('converted assistants use their own active login even when the old agent ac
  f.db.exec('UPDATE portalAssistants SET active=0');assert.equal(await assistantAgentLogin(f.request('/api/trpc/agent.login'),f.env,f.auth,{email:'assistant@example.invalid',password:'synthetic'}),null);
  }finally{f.close();}
 });
+
+import {normalizeAssistantWhatsappPhone} from './worker/assistants.js';
+import {assistantWhatsappTarget} from './worker/assistant-chat.js';
+test('whatsapp phone normalization: empty disables, US/BR formats normalize, invalid rejected',()=>{
+ assert.equal(normalizeAssistantWhatsappPhone(''),null);
+ assert.equal(normalizeAssistantWhatsappPhone('   '),null);
+ assert.equal(normalizeAssistantWhatsappPhone(null),null);
+ assert.equal(normalizeAssistantWhatsappPhone('(857) 555-0100'),'+18575550100');
+ assert.equal(normalizeAssistantWhatsappPhone('+1 857-555-0100'),'+18575550100');
+ assert.equal(normalizeAssistantWhatsappPhone('21 98765-4321'),'+5521987654321');
+ assert.equal(normalizeAssistantWhatsappPhone('+55 (11) 98765-4321'),'+5511987654321');
+ assert.equal(normalizeAssistantWhatsappPhone('123'),undefined);
+ assert.equal(normalizeAssistantWhatsappPhone('abcdefghij'),undefined);
+});
+test('assistant whatsapp phone is stored on the record, scoped to owner/admin, and read only for the linked agent',async()=>{const f=fixture();try{
+ const created=await assistantsRoute(f.request('/api/agent/assistants',{name:'Synthetic',email:'assistant@example.invalid',password:'test-password-123',whatsappPhone:'(857) 555-0100',permissions:{policies:['view']}}),f.env,f.auth);
+ assert.equal(created.status,200);
+ assert.equal(f.db.prepare('SELECT whatsappPhone FROM portalAssistants').get().whatsappPhone,'+18575550100');
+ const own=await (await assistantsRoute(f.request('/api/agent/assistants'),f.env,f.auth)).json();
+ assert.equal(own.assistants[0].whatsappPhone,'+18575550100');assert.equal(own.assistants[0].whatsappPhoneConfigured,true);
+ // outro agente nao alcanca a assistente nem o numero antes do vinculo
+ assert.equal(await assistantWhatsappTarget(f.env,'b@example.invalid','assistant@example.invalid'),null);
+ const target=await assistantWhatsappTarget(f.env,'a@example.invalid','assistant@example.invalid');
+ assert.equal(target.whatsappPhone,'+18575550100');
+ // Admin vincula ao segundo agente: ele ve que ha WhatsApp, mas nao o numero, e nao pode altera-lo
+ const grant=await assistantsRoute(f.request('/api/admin/assistants',{id:1,name:'Synthetic',email:'assistant@example.invalid',links:[{owner:'a@example.invalid',permissions:{policies:['view']}},{owner:'b@example.invalid',permissions:{calendar:['view']}}]},'admin@example.invalid'),f.env,f.auth);
+ assert.equal(grant.status,200);
+ assert.equal(f.db.prepare('SELECT whatsappPhone FROM portalAssistants').get().whatsappPhone,'+18575550100');
+ const other=await (await assistantsRoute(f.request('/api/agent/assistants',null,'b@example.invalid'),f.env,f.auth)).json();
+ assert.equal(other.assistants[0].whatsappPhone,null);assert.equal(other.assistants[0].whatsappPhoneConfigured,true);
+ const change=await assistantsRoute(f.request('/api/agent/assistants',{id:1,name:'Synthetic',email:'assistant@example.invalid',whatsappPhone:'+1 857-555-0199',permissions:{calendar:['view']}},'b@example.invalid'),f.env,f.auth);
+ assert.equal(change.status,403);
+ // numero invalido nao salva; vazio desliga sem travar
+ const invalid=await assistantsRoute(f.request('/api/agent/assistants',{id:1,name:'Synthetic',email:'assistant@example.invalid',whatsappPhone:'123',permissions:{policies:['view']}}),f.env,f.auth);
+ assert.equal(invalid.status,400);
+ const cleared=await assistantsRoute(f.request('/api/admin/assistants',{id:1,name:'Synthetic',email:'assistant@example.invalid',whatsappPhone:'',links:[{owner:'a@example.invalid',permissions:{policies:['view']}},{owner:'b@example.invalid',permissions:{calendar:['view']}}]},'admin@example.invalid'),f.env,f.auth);
+ assert.equal(cleared.status,200);
+ assert.equal(f.db.prepare('SELECT whatsappPhone FROM portalAssistants').get().whatsappPhone,null);
+ assert.equal(await assistantWhatsappTarget(f.env,'a@example.invalid','assistant@example.invalid'),null);
+}finally{f.close();}});
+test('creating an assistant without whatsapp keeps registration working with integration off',async()=>{const f=fixture();try{
+ const created=await assistantsRoute(f.request('/api/agent/assistants',{name:'Synthetic',email:'assistant@example.invalid',password:'test-password-123',permissions:{policies:['view']}}),f.env,f.auth);
+ assert.equal(created.status,200);
+ assert.equal(f.db.prepare('SELECT whatsappPhone FROM portalAssistants').get().whatsappPhone,null);
+}finally{f.close();}});
