@@ -5,7 +5,9 @@
 // - sessao do WhatsApp DO PORTAL do proprio agente remetente (a mesma dos
 //   clientes dele; correcao de Rafael 2026-12-18 23:06 ET) — NUNCA a sessao
 //   exclusiva de agentes (agent-team), que e so para falar com agentes;
-// - origem discreta no texto que chega ao WhatsApp dela ("💬 Portal Affinity");
+// - identificacao com o NOME DO AGENTE remetente no texto que chega ao
+//   WhatsApp dela ("💬 Rafael Cunha") — nunca "Portal Affinity"
+//   (correcao de Rafael 2026-12-19 02:11 ET);
 // - anexo e so passagem: nada duradouro no portal apos a entrega; fica apenas
 //   o registro da mensagem. Audio recebido: guardado temporariamente (base64,
 //   expira em 7 dias) somente para tocar no Messenger, se a ponte entregar os
@@ -68,7 +70,14 @@ export async function dispatchAssistantWhatsapp(env,{sender,recipient,body,messa
   await assistantMessengerWhatsappSchema(env);
   const phone=digitsOf(target.whatsappPhone);
   if(!/^\d{8,15}$/.test(phone))return{status:'failed',error:'numero_invalido'};
-  const text=attachment?(body||''):'💬 Portal Affinity\n'+body;
+  // Nome do agente remetente (adminAccounts.name); sem nome cadastrado,
+  // deriva do e-mail — nunca "Portal Affinity".
+  let senderName='';
+  try{senderName=String((await env.DB.prepare('SELECT name FROM adminAccounts WHERE lower(email)=? LIMIT 1').bind(String(sender).toLowerCase()).first())?.name||'').trim();}catch(e){if(!/no such table/i.test(e.message))throw e;}
+  if(!senderName)senderName=String(sender).split('@')[0].replace(/[._-]+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase());
+  senderName=senderName.replace(/[\r\n]+/g,' ').slice(0,80);
+  const label='💬 '+senderName;
+  const text=attachment?.voice?(body||''):label+'\n'+(body||'');
   const payload={manual:true,chat:phone+'@c.us',text,requestId:rid,...(attachment?{media:{kind:attachment.voice?'audio':(/^image\//.test(attachment.mime||'')?'image':'file'),mime:attachment.mime,filename:attachment.filename||'',data:attachment.data,voice:!!attachment.voice}}:{})};
   const send=transport||((url,options)=>meetingSendTransport(url,options));
   await send(new URL('/send',env.WHATSAPP_BRIDGE_URL),{method:'POST',fetcher:bridgeFetch(env),headers:{'content-type':'application/json',prefer:'respond-async'},authorization:()=>authorization(env,sender),body:JSON.stringify(payload)});

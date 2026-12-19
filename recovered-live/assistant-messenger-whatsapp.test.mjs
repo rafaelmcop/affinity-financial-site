@@ -6,6 +6,8 @@ function fixture(){
  const db=new DatabaseSync(':memory:');
  db.exec(`CREATE TABLE portalAssistants(id INTEGER PRIMARY KEY,owner TEXT,email TEXT,name TEXT,whatsappPhone TEXT,active INTEGER DEFAULT 1,deletedAt TEXT);
  CREATE TABLE assistantAgentAccess(assistantId INTEGER,owner TEXT,active INTEGER DEFAULT 1);
+ CREATE TABLE adminAccounts(email TEXT,name TEXT);
+ INSERT INTO adminAccounts VALUES('a@example.invalid','Rafael Cunha'),('b@example.invalid','Outro Agente');
  CREATE TABLE portalMessages(id INTEGER PRIMARY KEY AUTOINCREMENT,senderEmail TEXT,recipientEmail TEXT,body TEXT,sentAt TEXT DEFAULT CURRENT_TIMESTAMP,readAt TEXT,deletedAt TEXT,deletedBy TEXT,senderMode TEXT DEFAULT 'agent');
  INSERT INTO portalAssistants VALUES(1,'a@example.invalid','assistant@example.invalid','Synthetic','+18575550100',1,NULL),(2,'b@example.invalid','other@example.invalid','Other','+18575550199',1,NULL);
  INSERT INTO assistantAgentAccess VALUES(1,'a@example.invalid',1),(2,'b@example.invalid',1);`);
@@ -21,7 +23,7 @@ test('dispatch only to linked assistant with whatsapp; other agent and agent-pee
   const transport=async(url,options)=>{sent.push(JSON.parse(options.body));return{state:'sent'};};
   const ok=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Olá',messageId:1,transport});
   assert.equal(ok.status,'sent');assert.equal(sent.length,1);
-  assert.equal(sent[0].chat,'18575550100@c.us');assert.match(sent[0].text,/Portal Affinity/);assert.match(sent[0].text,/Olá/);
+  assert.equal(sent[0].chat,'18575550100@c.us');assert.match(sent[0].text,/^💬 Rafael Cunha\nOlá$/);assert.doesNotMatch(sent[0].text,/Portal Affinity/);
   // A ponte recusa requestId fora do formato UUID (36 chars) no preflight.
   assert.match(sent[0].requestId,/^[-a-f0-9]{36}$/);
   const prefixed=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Oi',messageId:9,requestId:'portal-6ddfb956-deb4-428c-a4a7-5cc6df5761d1',transport});
@@ -37,7 +39,7 @@ test('attachment is pass-through media payload and failure never throws',async()
  const f=fixture();try{
   const sent=[];
   const ok=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Segue',messageId:4,attachment:{filename:'doc.pdf',mime:'application/pdf',data:'QUJD'},transport:async(u,o)=>{sent.push(JSON.parse(o.body));return{state:'sent'};}});
-  assert.equal(ok.status,'sent');assert.equal(sent[0].media.filename,'doc.pdf');assert.equal(sent[0].media.data,'QUJD');
+  assert.equal(ok.status,'sent');assert.match(sent[0].text,/^💬 Rafael Cunha\nSegue$/);assert.equal(sent[0].media.filename,'doc.pdf');assert.equal(sent[0].media.data,'QUJD');
   const failed=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Oi',messageId:5,transport:async()=>{throw Object.assign(Error('x'),{code:'send_failed'});}});
   assert.equal(failed.status,'failed');
   assert.equal(f.db.prepare("SELECT status FROM portalMessageWhatsapp WHERE messageId=5").get().status,'failed');
