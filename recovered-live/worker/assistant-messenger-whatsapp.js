@@ -2,8 +2,9 @@
 //
 // Decisoes tecnicas reversiveis (registradas na PR #30):
 // - campo de WhatsApp opcional na ficha (vazio desliga, sem travar cadastro);
-// - sessao de WhatsApp de agentes POR AGENTE (mesma sessao agent-team-<hash>
-//   ja usada para Rafael), isolamento natural entre agentes;
+// - sessao do WhatsApp DO PORTAL do proprio agente remetente (a mesma dos
+//   clientes dele; correcao de Rafael 2026-12-18 23:06 ET) — NUNCA a sessao
+//   exclusiva de agentes (agent-team), que e so para falar com agentes;
 // - origem discreta no texto que chega ao WhatsApp dela ("💬 Portal Affinity");
 // - anexo e so passagem: nada duradouro no portal apos a entrega; fica apenas
 //   o registro da mensagem. Audio recebido: guardado temporariamente (base64,
@@ -13,6 +14,7 @@
 // Somente assistente vinculada ativa com whatsappPhone recebe; conversa
 // agente<->agente e admin nunca disparam. Nunca registrar numero/corpo em log.
 import {meetingSendTransport} from './meeting-send-transport.js';
+import {whatsappPolicy} from './whatsapp-modes.js';
 
 // Assistente vinculada ativa deste agente com WhatsApp cadastrado, ou null.
 export async function assistantWhatsappTarget(env,owner,peerEmail){
@@ -27,17 +29,25 @@ export async function assistantMessengerWhatsappSchema(env){
   env.DB.prepare("CREATE INDEX IF NOT EXISTS portalMessageWhatsappMessage ON portalMessageWhatsapp(messageId)"),
   env.DB.prepare("CREATE TABLE IF NOT EXISTS assistantWhatsappSync(owner TEXT PRIMARY KEY,cursor INTEGER NOT NULL DEFAULT 0,leaseUntil INTEGER NOT NULL DEFAULT 0)")
  ]);
+ try{await env.DB.prepare("ALTER TABLE assistantWhatsappSync ADD COLUMN route TEXT").run();}catch(e){if(!/duplicate column/i.test(e.message))throw e;}
+ // Troca de rota (agentes -> portal do agente): cursor da sessao antiga nao
+ // vale na nova; zera uma vez para nao pular respostas da assistente.
+ await env.DB.prepare("UPDATE assistantWhatsappSync SET cursor=0,route='agent-portal' WHERE route IS NULL OR route<>'agent-portal'").run();
  ready.add(env.DB);
 }
 
 const encoded=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-export async function assistantWhatsappSession(owner){
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(owner).toLowerCase())))).map(b=>b.toString(16).padStart(2,'0')).join('');
- return 'agent-team-'+hash.slice(0,24)+'@affinity-whatsapp.invalid';
+// Sessao do WhatsApp do portal do agente: o dono na ponte e o e-mail do
+// proprio agente (mesma identidade de /agentes/whatsapp), sem purpose de
+// agentes. Retorno e lido dessa mesma sessao.
+export function assistantWhatsappSession(owner){
+ return String(owner).trim().toLowerCase();
 }
 async function authorization(env,owner){
  const encoder=new TextEncoder();
- const payload=encoded(encoder.encode(JSON.stringify({aud:'affinity-whatsapp',owner:await assistantWhatsappSession(owner),purpose:'agent_relationship',mode:'send',revision:1,exp:Math.floor(Date.now()/1000)+60})));
+ const policy=await whatsappPolicy(env,owner);
+ if(policy.mode==='disabled')throw Object.assign(Error('WhatsApp do portal nao liberado para este agente.'),{code:'portal_whatsapp_disabled',notSent:true});
+ const payload=encoded(encoder.encode(JSON.stringify({aud:'affinity-whatsapp',owner:assistantWhatsappSession(owner),mode:policy.mode,revision:policy.revision,exp:Math.floor(Date.now()/1000)+60})));
  const key=await crypto.subtle.importKey('raw',encoder.encode(env.WHATSAPP_BRIDGE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return 'Bearer '+payload+'.'+encoded(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(payload))));
 }
