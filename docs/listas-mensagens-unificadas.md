@@ -1,7 +1,8 @@
 # Desenho: tela única de mensagens com listas separadas (Equipe × WhatsApp)
 
-Estado: **preparado para aprovação de Rafael** (pedido 2026-12-19 02:11–02:12 ET).
-Não implementar a tela nova antes do OK dele neste desenho.
+Estado: **aprovado por Rafael em 2026-12-19 02:25 ET** ("Aprova o desenho, pode implementar").
+Decisões adotadas: abas "Equipe"/"WhatsApp", aba inicial WhatsApp, tela antiga
+`/agentes/whatsapp` mantida acessível por um tempo.
 
 ## O que Rafael pediu
 
