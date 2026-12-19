@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';
-import {dispatchAssistantWhatsapp,syncAssistantWhatsappInbound,assistantWhatsappAudio} from './worker/assistant-messenger-whatsapp.js';
+import {dispatchAssistantWhatsapp,syncAssistantWhatsappInbound,assistantWhatsappAudio,assistantWhatsappSession} from './worker/assistant-messenger-whatsapp.js';
 import {savePortalMessage} from './worker/portal-message-send.js';
 
 function fixture(){
@@ -77,5 +77,18 @@ test('inbound mirrors only unique linked assistant, dedupes, stores audio for pl
   const again=await syncAssistantWhatsappInbound(f.env,'a@example.invalid',{audit:async()=>({messages:[],more:false})});
   assert.equal(again.inserted,0);
   assert.equal(f.db.prepare('SELECT count(*) n FROM portalMessages').get().n,2);
+ }finally{f.close();}
+});
+
+test('rota e o WhatsApp do portal do agente, nunca o exclusivo de agentes',async()=>{
+ assert.equal(assistantWhatsappSession('A@Example.Invalid'),'a@example.invalid');
+ const f=fixture();try{
+  let claims=null;
+  const transport=async(url,options)=>{const token=await options.authorization();claims=JSON.parse(Buffer.from(token.replace('Bearer ','').split('.')[0],'base64url').toString());return{state:'sent'};};
+  const ok=await dispatchAssistantWhatsapp(f.env,{sender:'a@example.invalid',recipient:'assistant@example.invalid',body:'Oi',messageId:9,transport});
+  assert.equal(ok.status,'sent');
+  assert.equal(claims.owner,'a@example.invalid');
+  assert.equal(claims.purpose,undefined);
+  assert.ok(!String(claims.owner).includes('agent-team'));
  }finally{f.close();}
 });
