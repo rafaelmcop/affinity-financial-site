@@ -1,0 +1,154 @@
+// Messenger do agente <-> WhatsApp da assistente vinculada.
+//
+// Decisoes tecnicas reversiveis (registradas na PR #30):
+// - campo de WhatsApp opcional na ficha (vazio desliga, sem travar cadastro);
+// - sessao de WhatsApp de agentes POR AGENTE (mesma sessao agent-team-<hash>
+//   ja usada para Rafael), isolamento natural entre agentes;
+// - origem discreta no texto que chega ao WhatsApp dela ("💬 Portal Affinity");
+// - anexo e so passagem: nada duradouro no portal apos a entrega; fica apenas
+//   o registro da mensagem. Audio recebido: guardado temporariamente (base64,
+//   expira em 7 dias) somente para tocar no Messenger, se a ponte entregar os
+//   bytes; sem bytes, fica o registro "[audio recebido no WhatsApp]".
+//
+// Somente assistente vinculada ativa com whatsappPhone recebe; conversa
+// agente<->agente e admin nunca disparam. Nunca registrar numero/corpo em log.
+import {meetingSendTransport} from './meeting-send-transport.js';
+
+// Assistente vinculada ativa deste agente com WhatsApp cadastrado, ou null.
+export async function assistantWhatsappTarget(env,owner,peerEmail){
+ try{const row=await env.DB.prepare("SELECT p.email,p.name,p.whatsappPhone FROM portalAssistants p JOIN assistantAgentAccess l ON l.assistantId=p.id WHERE lower(l.owner)=? AND lower(p.email)=? AND l.active=1 AND p.active=1 AND p.deletedAt IS NULL AND p.whatsappPhone IS NOT NULL AND p.whatsappPhone<>'' LIMIT 1").bind(String(owner).toLowerCase(),String(peerEmail||'').trim().toLowerCase()).first();return row||null;}catch(e){if(/no such (table|column)/i.test(e.message))return null;throw e;}
+}
+
+const ready=new WeakSet();
+export async function assistantMessengerWhatsappSchema(env){
+ if(ready.has(env.DB))return;
+ await env.DB.batch([
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS portalMessageWhatsapp(id INTEGER PRIMARY KEY AUTOINCREMENT,messageId INTEGER,owner TEXT NOT NULL,direction TEXT NOT NULL,externalId TEXT,status TEXT NOT NULL,mediaKind TEXT,filename TEXT,audioMime TEXT,audioData TEXT,expiresAt TEXT,error TEXT,createdAt TEXT DEFAULT CURRENT_TIMESTAMP,updatedAt TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(direction,externalId))"),
+  env.DB.prepare("CREATE INDEX IF NOT EXISTS portalMessageWhatsappMessage ON portalMessageWhatsapp(messageId)"),
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS assistantWhatsappSync(owner TEXT PRIMARY KEY,cursor INTEGER NOT NULL DEFAULT 0,leaseUntil INTEGER NOT NULL DEFAULT 0)")
+ ]);
+ ready.add(env.DB);
+}
+
+const encoded=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+export async function assistantWhatsappSession(owner){
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(owner).toLowerCase())))).map(b=>b.toString(16).padStart(2,'0')).join('');
+ return 'agent-team-'+hash.slice(0,24)+'@affinity-whatsapp.invalid';
+}
+async function authorization(env,owner){
+ const encoder=new TextEncoder();
+ const payload=encoded(encoder.encode(JSON.stringify({aud:'affinity-whatsapp',owner:await assistantWhatsappSession(owner),purpose:'agent_relationship',mode:'send',revision:1,exp:Math.floor(Date.now()/1000)+60})));
+ const key=await crypto.subtle.importKey('raw',encoder.encode(env.WHATSAPP_BRIDGE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return 'Bearer '+payload+'.'+encoded(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(payload))));
+}
+const bridgeFetch=env=>env.WHATSAPP_RELAY?env.WHATSAPP_RELAY.fetch.bind(env.WHATSAPP_RELAY):fetch;
+export const digitsOf=value=>{const n=String(value||'').replace(/@.*$/,'').replace(/\D/g,'');return n.length===10?'1'+n:n;};
+
+// Envia texto e/ou anexo (passagem, sem retencao) ao WhatsApp da assistente
+// vinculada. Retorna {status:'sent'|'skipped'|'failed',...}; nunca lanca por
+// falha de entrega (a mensagem do Messenger nao se perde).
+export async function dispatchAssistantWhatsapp(env,{sender,recipient,body,messageId=null,attachment=null,requestId=null,transport=null}){
+ try{
+  const target=await assistantWhatsappTarget(env,sender,recipient);
+  if(!target)return{status:'skipped',reason:'sem_vinculo_ou_numero'};
+  if(!env.WHATSAPP_BRIDGE_URL||!env.WHATSAPP_BRIDGE_SECRET)return{status:'failed',error:'ponte_indisponivel'};
+  await assistantMessengerWhatsappSchema(env);
+  const phone=digitsOf(target.whatsappPhone);
+  if(!/^\d{8,15}$/.test(phone))return{status:'failed',error:'numero_invalido'};
+  const rid=requestId||('portal-msg-'+(messageId??crypto.randomUUID()));
+  const text=attachment?(body||''):'💬 Portal Affinity\n'+body;
+  const payload={manual:true,chat:phone+'@c.us',text,requestId:rid,...(attachment?{media:{kind:attachment.voice?'audio':(/^image\//.test(attachment.mime||'')?'image':'file'),mime:attachment.mime,filename:attachment.filename||'',data:attachment.data,voice:!!attachment.voice}}:{})};
+  const send=transport||((url,options)=>meetingSendTransport(url,options));
+  await send(new URL('/send',env.WHATSAPP_BRIDGE_URL),{method:'POST',fetcher:bridgeFetch(env),headers:{'content-type':'application/json',prefer:'respond-async'},authorization:()=>authorization(env,sender),body:JSON.stringify(payload)});
+  await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(messageId,owner,direction,externalId,status,mediaKind,filename) VALUES(?,?,'out',?,'sent',?,?)")
+   .bind(messageId,String(sender).toLowerCase(),rid,attachment?(attachment.voice?'audio':'file'):null,attachment?.filename||null).run();
+  return{status:'sent',requestId:rid};
+ }catch(error){
+  try{
+   await assistantMessengerWhatsappSchema(env);
+   await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(messageId,owner,direction,externalId,status,error) VALUES(?,?,'out',?,'failed',?)")
+    .bind(messageId,String(sender).toLowerCase(),requestId||('portal-msg-'+(messageId??'sem-id')),String(error?.code||'send_failed').slice(0,80)).run();
+  }catch{}
+  return{status:'failed',error:String(error?.code||'send_failed')};
+ }
+}
+
+async function readAssistantAudit(env,owner,cursor){
+ const url=new URL('/audit',env.WHATSAPP_BRIDGE_URL);
+ url.searchParams.set('cursor',String(Math.max(0,Number(cursor)||0)));
+ const r=await bridgeFetch(env)(url,{headers:{authorization:await authorization(env,owner)},signal:AbortSignal.timeout(15000)});
+ const data=await r.json();
+ if(!r.ok||data.receivedIncluded!==true||!Array.isArray(data.messages))throw Error('audit_indisponivel');
+ return data;
+}
+
+// Retorno WhatsApp -> Messenger: le a auditoria da sessao do agente e espelha
+// somente mensagens de assistentes vinculadas a ELE (casamento unico de
+// telefone). Dedupe por externalId; reprocessar nao duplica.
+export async function syncAssistantWhatsappInbound(env,owner,{audit=null}={}){
+ owner=String(owner).toLowerCase();
+ if(!env.WHATSAPP_BRIDGE_URL||!env.WHATSAPP_BRIDGE_SECRET)return{inserted:0,skipped:'ponte_indisponivel'};
+ await assistantMessengerWhatsappSchema(env);
+ const assistants=(await env.DB.prepare("SELECT p.email,p.name,p.whatsappPhone FROM portalAssistants p JOIN assistantAgentAccess l ON l.assistantId=p.id WHERE lower(l.owner)=? AND l.active=1 AND p.active=1 AND p.deletedAt IS NULL AND p.whatsappPhone IS NOT NULL AND p.whatsappPhone<>''").bind(owner).all()).results||[];
+ if(!assistants.length)return{inserted:0,skipped:'sem_assistente_com_whatsapp'};
+ await env.DB.prepare('INSERT OR IGNORE INTO assistantWhatsappSync(owner) VALUES(?)').bind(owner).run();
+ const lease=Date.now()+60000;
+ const claim=await env.DB.prepare('UPDATE assistantWhatsappSync SET leaseUntil=? WHERE owner=? AND leaseUntil<?').bind(lease,owner,Date.now()).run();
+ if(!claim.meta?.changes)return{inserted:0,skipped:'sincronizando'};
+ let inserted=0;
+ try{
+  let cursor=Number((await env.DB.prepare('SELECT cursor FROM assistantWhatsappSync WHERE owner=?').bind(owner).first())?.cursor||0);
+  for(let page=0;page<3;page++){
+   const result=await(audit?audit(owner,cursor):readAssistantAudit(env,owner,cursor));
+   const messages=(result.messages||[]).slice(0,50);
+   if(!messages.length)break;
+   for(const message of messages){
+    const next=Number(message.cursor);
+    if(!Number.isSafeInteger(next)||next<=cursor)throw Error('cursor_invalido');
+    cursor=next;
+    if(message.direction!=='received'||!message.id)continue;
+    const phone=digitsOf(message.phone);
+    const matches=assistants.filter(a=>digitsOf(a.whatsappPhone)===phone);
+    if(matches.length!==1)continue; // ambiguo ou desconhecido: nao entrega
+    const assistant=matches[0];
+    const kind=message.mediaKind||null;
+    let audioData=kind==='audio'&&(message.data||message.mediaData)?String(message.data||message.mediaData):null;
+    if(kind==='audio'&&!audioData&&message.mediaState==='ready'){
+     // Ponte guarda os bytes e serve em /media?id=; busca para o player.
+     // Se a ponte recusar (modo send), fica so o registro no Messenger.
+     try{
+      const mediaUrl=new URL('/media',env.WHATSAPP_BRIDGE_URL);
+      mediaUrl.searchParams.set('id',String(message.id));
+      const mr=await bridgeFetch(env)(mediaUrl,{headers:{authorization:await authorization(env,owner)},signal:AbortSignal.timeout(15000)});
+      if(mr.ok){const buf=new Uint8Array(await mr.arrayBuffer());if(buf.length&&buf.length<=16*1024*1024){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));audioData=btoa(bin);}}
+     }catch{}
+    }
+    const body=String(message.body||'').trim()||(kind==='audio'?'[áudio recebido no WhatsApp]':kind?`[arquivo recebido no WhatsApp: ${message.filename||kind}]`:'[mensagem recebida no WhatsApp]');
+    const marker=await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(owner,direction,externalId,status,mediaKind,filename,audioMime,audioData,expiresAt) VALUES(?,'in',?,'received',?,?,?,?,datetime('now','+7 days'))")
+     .bind(owner,String(message.id).slice(0,300),kind,message.filename||null,audioData?(message.mime||'audio/ogg'):null,audioData).run();
+    if(!marker.meta?.changes)continue; // ja espelhada
+    const saved=await env.DB.prepare("INSERT INTO portalMessages(senderEmail,recipientEmail,body,senderMode) VALUES(?,?,?,'assistant')")
+     .bind(assistant.email.toLowerCase(),owner,body.slice(0,10000)).run();
+    await env.DB.prepare('UPDATE portalMessageWhatsapp SET messageId=? WHERE direction=? AND externalId=?')
+     .bind(Number(saved.meta.last_row_id),'in',String(message.id).slice(0,300)).run();
+    inserted++;
+   }
+   await env.DB.prepare('UPDATE assistantWhatsappSync SET cursor=? WHERE owner=? AND leaseUntil=?').bind(cursor,owner,lease).run();
+   if(messages.length<50&&!result.more)break;
+  }
+ }finally{
+  await env.DB.prepare('UPDATE assistantWhatsappSync SET leaseUntil=0 WHERE owner=? AND leaseUntil=?').bind(owner,lease).run();
+ }
+ return{inserted};
+}
+
+// Audio recebido guardado temporariamente para o player do Messenger.
+// Somente os dois participantes da conversa podem ler.
+export async function assistantWhatsappAudio(env,{messageId,viewer}){
+ await assistantMessengerWhatsappSchema(env);
+ const row=await env.DB.prepare("SELECT w.audioMime,w.audioData,m.senderEmail,m.recipientEmail FROM portalMessageWhatsapp w JOIN portalMessages m ON m.id=w.messageId WHERE w.messageId=? AND w.direction='in' AND w.audioData IS NOT NULL AND (w.expiresAt IS NULL OR w.expiresAt>datetime('now'))").bind(Number(messageId)).first();
+ if(!row)return null;
+ const who=String(viewer||'').toLowerCase();
+ if(who!==row.senderEmail.toLowerCase()&&who!==row.recipientEmail.toLowerCase())return null;
+ return{mime:row.audioMime||'audio/ogg',data:row.audioData};
+}
