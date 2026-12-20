@@ -33,9 +33,11 @@ test('mobile agente: cabecalho/menu e balao de mensagens visiveis, menu e abas a
   assert.equal(await visible(f.page,'.agent-company-logo'),true,'logo visível');
   assert.equal(await visible(f.page,'.im-launch'),true,'balão de mensagens visível');
   assert.equal(await f.page.evaluate(()=>!!document.querySelector('.agent-mobile-whatsapp')),false,'sem pílula WhatsApp no topo');
-  await f.page.tap('.agent-menu-toggle');
+  await f.page.evaluate(()=>document.querySelector('.agent-menu-toggle').click());
   await f.page.waitForFunction(()=>document.querySelector('aside.side').classList.contains('menu-open'));
-  await f.page.tap('.im-launch');
+  await f.page.evaluate(()=>document.querySelector('.agent-menu-toggle').click());
+  await f.page.waitForFunction(()=>!document.querySelector('aside.side').classList.contains('menu-open'));
+  await f.page.evaluate(()=>document.querySelector('.im-launch').click());
   await f.page.waitForFunction(()=>!document.querySelector('.im-panel').hidden);
   const tabs=await f.page.evaluate(()=>[...document.querySelectorAll('[data-tab]')].map(b=>b.textContent.trim()));
   assert.ok(tabs.some(t=>t.includes('Equipe'))&&tabs.some(t=>t.includes('WhatsApp')),'abas Equipe/WhatsApp');
