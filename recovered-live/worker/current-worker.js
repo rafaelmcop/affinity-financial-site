@@ -47162,6 +47162,14 @@ Affinity Financial Consulting`,
       String(input.notes ?? "").trim() || null
     ];
     if (name === "crm.create") {
+      if (email && assignedEmail) {
+        const existing = await env.DB.prepare("SELECT id FROM crmClients WHERE lower(assignedAdminEmail)=? AND lower(trim(email))=? ORDER BY (CASE WHEN trim(coalesce(address,''))<>'' THEN 1 ELSE 0 END)+(CASE WHEN birthDate IS NOT NULL THEN 1 ELSE 0 END)+(CASE WHEN trim(coalesce(phone,whatsapp,''))<>'' THEN 1 ELSE 0 END) DESC,id LIMIT 1").bind(assignedEmail, email).first();
+        if (existing) {
+          await env.DB.prepare("UPDATE crmClients SET phone=CASE WHEN trim(coalesce(phone,''))='' THEN ? ELSE phone END,whatsapp=CASE WHEN trim(coalesce(whatsapp,''))='' THEN ? ELSE whatsapp END,birthDate=COALESCE(birthDate,?),notes=CASE WHEN trim(coalesce(notes,''))='' THEN ? ELSE notes END,updatedAt=CURRENT_TIMESTAMP WHERE id=?").bind(values[2], values[3], values[4], values[9], existing.id).run();
+          await persistLegacyProgress(env,assignedEmail,Number(existing.id),status,delegation?.actorEmail||adminEmail,input.nextFollowUpAt);
+          return trpcResult({ success: true, id: Number(existing.id), existing: true });
+        }
+      }
       const result = await env.DB.prepare(
         "INSERT INTO crmClients (name,email,phone,whatsapp,birthDate,status,source,assignedAdminEmail,nextFollowUpAt,notes) VALUES (?,?,?,?,?,?,?,?,?,?)"
       ).bind(...values).run();
