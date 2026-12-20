@@ -4,7 +4,7 @@
   // a partir do login (sem novo documento, a injeção do worker não roda).
   if (window.top !== window || window.affinityChromeWatchdog) return;
   window.affinityChromeWatchdog = true;
-  const VERSION = "20261220-watchdog";
+  const VERSION = "20261220-ct";
   const attempts = new Map();
   const loading = new Set();
   function eligible() {
