@@ -73,7 +73,7 @@ test('unified panel keeps team and whatsapp lists isolated with tabs, badge, sou
  assert.match(ui,/!muted/);
 });
 
-test('mobile: tocar no nome abre a conversa visivel e badge WhatsApp fica na barra',()=>{
+test('mobile: tocar no nome abre a conversa visivel, sem pilula WhatsApp na barra superior',()=>{
  const portal=readFileSync(new URL('./worker/affinity-agent-whatsapp-portal.js',import.meta.url),'utf8');
  // openChat tira a lista da frente no celular; ☰ volta a lista.
  assert.match(portal,/active=n;document\.getElementById\('app'\)\?\.classList\.remove\('show-list'\)/);
@@ -81,13 +81,25 @@ test('mobile: tocar no nome abre a conversa visivel e badge WhatsApp fica na bar
  // Mobile nasce na lista e nao auto-abre a primeira conversa.
  assert.match(portal,/if\(matchMedia\('\(max-width:680px\)'\)\.matches\)\$\('#app'\)\.classList\.add\('show-list'\)/);
  assert.match(portal,/if\(!active&&connected&&!matchMedia\('\(max-width:680px\)'\)\.matches\)/);
- // Atalho WhatsApp visivel na barra mobile com badge alimentado pela contagem.
+ // Sem pilula WhatsApp na barra superior: WhatsApp fica so dentro do balao de mensagens de baixo.
  const menu=readFileSync(new URL('./public/agent-unified-menu.js',import.meta.url),'utf8');
- assert.match(menu,/agent-mobile-whatsapp/);
- assert.match(menu,/unified-whatsapp-badge-mobile/);
- assert.match(menu,/@media\(max-width:899px\)\{\.agent-mobile-whatsapp\{display:inline-flex!important\}/);
+ assert.doesNotMatch(menu,/agent-mobile-whatsapp|unified-whatsapp-badge-mobile/);
  const counts=readFileSync(new URL('./public/menu-communication-counts.js',import.meta.url),'utf8');
- assert.match(counts,/'unified-whatsapp-badge','unified-whatsapp-badge-mobile'/);
+ assert.doesNotMatch(counts,/unified-whatsapp-badge-mobile/);
+ // Lista nao re-renderiza entre o toque e o clique (troca de conversa no iOS).
+ assert.match(portal,/listTouching/);
+ assert.match(portal,/pointerdown/);
+ // Arquivada no WhatsApp: fora de Todas/Nao lidas/badge, so no filtro Arquivadas.
+ const uiArchived=readFileSync(new URL('./public/internal-messenger.js',import.meta.url),'utf8');
+ assert.match(uiArchived,/const waArchived=c=>!!c\?\.archived/);
+ assert.match(uiArchived,/waUnreadTotal/);
+ assert.match(portal,/scope==='archived'\?x\.archived:!x\.archived/);
+ // Foto de celular: HEIC aceito e imagem grande reduzida para JPEG antes de enviar.
+ assert.match(portal,/image\/heic/);
+ const draft=readFileSync(new URL('./public/whatsapp-media-draft.js',import.meta.url),'utf8');
+ assert.match(draft,/needsImageConversion/);
+ assert.match(draft,/compressImageBlob/);
+ assert.match(uiArchived,/compressImage/);
  // Painel unificado: toque seleciona, nome volta a lista.
  const ui=readFileSync(new URL('./public/internal-messenger.js',import.meta.url),'utf8');
  assert.match(ui,/im-selected/);
