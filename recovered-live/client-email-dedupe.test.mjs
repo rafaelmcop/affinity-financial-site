@@ -34,7 +34,7 @@ test('portas de criacao e busca respeitam um cadastro por e-mail',()=>{
  const board=readFileSync(new URL('./worker/crm-board.js',import.meta.url),'utf8');
  assert.match(board,/candidates\.find\(c=>String\(c\.email/);
  const calendar=readFileSync(new URL('./worker/calendar-providers.js',import.meta.url),'utf8');
- assert.match(calendar,/client=candidates\[0\]\|\|null/);
+ assert.match(calendar,/compatiblePersonName\(c\.name,event\.name\)/);
  const materials=readFileSync(new URL('./worker/material-library.js',import.meta.url),'utf8');
  assert.match(materials,/const emailKey=String\(row\.email/);
  const worker=readFileSync(new URL('./worker/current-worker.js',import.meta.url),'utf8');

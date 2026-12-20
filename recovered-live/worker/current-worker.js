@@ -85,7 +85,7 @@ import patchedAddressParser from '../dependencies/node_modules/nodemailer/dist/e
 import {assistantChatSchema,linkedChatAssistants,canChatWithPeer,chatSummaries} from './assistant-chat.js';
 import {usesPublicAppearance} from './public-appearance.js';
 import {afterWhatsAppReceipt} from './whatsapp-send-completion.js';
-import {findCrmPerson,samePersonRecord,unambiguousPersonBirthdate,birthdayIdentitySafe} from './person-identity.js';
+import {findCrmPerson,findClientByEmail,samePersonRecord,unambiguousPersonBirthdate,birthdayIdentitySafe} from './person-identity.js';
 import {birthdayHoldSchema} from './birthday-alerts.js';
 import {legalRoute,currentLegalReceipt,legalProtectedProcedures,legalDocumentResponse,recordRegistrationConsent} from './privacy-consent.js';
 import {securityIncidentRoute,flushSecurityAlerts} from './security-incidents.js';
@@ -47163,7 +47163,7 @@ Affinity Financial Consulting`,
     ];
     if (name === "crm.create") {
       if (email && assignedEmail) {
-        const existing = await env.DB.prepare("SELECT id FROM crmClients WHERE lower(assignedAdminEmail)=? AND lower(trim(email))=? ORDER BY (CASE WHEN trim(coalesce(address,''))<>'' THEN 1 ELSE 0 END)+(CASE WHEN birthDate IS NOT NULL THEN 1 ELSE 0 END)+(CASE WHEN trim(coalesce(phone,whatsapp,''))<>'' THEN 1 ELSE 0 END) DESC,id LIMIT 1").bind(assignedEmail, email).first();
+        const existing = await findClientByEmail(env, assignedEmail, email, clientName);
         if (existing) {
           await env.DB.prepare("UPDATE crmClients SET phone=CASE WHEN trim(coalesce(phone,''))='' THEN ? ELSE phone END,whatsapp=CASE WHEN trim(coalesce(whatsapp,''))='' THEN ? ELSE whatsapp END,birthDate=COALESCE(birthDate,?),notes=CASE WHEN trim(coalesce(notes,''))='' THEN ? ELSE notes END,updatedAt=CURRENT_TIMESTAMP WHERE id=?").bind(values[2], values[3], values[4], values[9], existing.id).run();
           await persistLegacyProgress(env,assignedEmail,Number(existing.id),status,delegation?.actorEmail||adminEmail,input.nextFollowUpAt);
