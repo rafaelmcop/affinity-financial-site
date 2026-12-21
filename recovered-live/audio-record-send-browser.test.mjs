@@ -37,7 +37,7 @@ test('WhatsApp screen records voice and sends normalized audio mime',async()=>{
   await page.waitForSelector('.chat-row');await page.click('.chat-row');
   await page.evaluate(mockRecorder);
   await page.click('#recordVoice');
-  await page.waitForFunction(()=>document.getElementById('recordVoice').textContent.includes('Parar'));
+  await page.waitForFunction(()=>document.getElementById('recordVoice').textContent.includes('⏹'));
   await page.click('#recordVoice');
   await page.waitForFunction(()=>document.getElementById('mediaStatus').textContent.includes('Pronto para enviar'));
   await page.click('#send');
@@ -63,6 +63,10 @@ test('message balloon records and sends voice; without a conversation it explain
   await page.goto('https://example.test/agentes/dashboard');
   await page.waitForSelector('.im-launch');await page.click('.im-launch');
   await page.waitForSelector('.im-wa-contacts button');
+  await page.click('[data-attach]');
+  const grid=await page.evaluate(()=>[...document.querySelectorAll('[data-attach-kind]')].map(b=>b.dataset.attachKind));
+  assert.deepEqual(grid,['photos','camera','document','location','contact']);
+  await page.click('[data-attach]');
   await page.evaluate(mockRecorder);
   // Sem conversa selecionada: avisa, nao finge que gravou.
   await page.click('[data-record]');
