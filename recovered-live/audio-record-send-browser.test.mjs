@@ -74,6 +74,15 @@ test('message balloon records and sends voice; without a conversation it explain
   await page.waitForFunction(()=>window.__sent||document.querySelector('.im-status').textContent==='');
   assert.equal(sendBody.media.kind,'audio');
   assert.equal(sendBody.media.mime,'audio/webm');
+  assert.equal(sendBody.manual,true);
+  // Texto pelo balao tambem sai como envio manual do agente dono da sessao;
+  // sem a marca a ponte bloqueia: "Envios bloqueados ate confirmacao do responsavel."
+  sendBody=null;
+  await page.type('.im-thread textarea','Pizza muito boa mesmo');
+  await page.click('.im-thread button[type=submit]');
+  await page.waitForFunction(()=>document.querySelector('.im-thread textarea').value==='');
+  assert.equal(sendBody.text,'Pizza muito boa mesmo');
+  assert.equal(sendBody.manual,true);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });

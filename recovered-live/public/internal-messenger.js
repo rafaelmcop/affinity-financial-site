@@ -89,7 +89,7 @@
    if(!voice&&(/image\/(heic|heif)/.test(mime)||/\.(heic|heif)$/i.test(filename)||blob.size>8*1024*1024)){status.textContent='Preparando a foto…';try{blob=await compressImage(blob);mime='image/jpeg';filename=String(filename||'foto').replace(/\.[^.]+$/,'')+'.jpg';}catch(e){status.textContent=e.message;return;}}
    if(blob.size>8*1024*1024){status.textContent='Mídia muito grande (máx. 8 MB).';return;}
    sending=true;status.textContent=voice?'Enviando áudio…':'Enviando imagem…';
-   try{const data=await toBase64(blob);await waApi('send',{chat:waChat,text:'',requestId:crypto.randomUUID(),media:{kind:voice?'audio':'image',mime,filename,data}});status.textContent='';waRendered='';await loadWaMessages();}
+   try{const data=await toBase64(blob);await waApi('send',{chat:waChat,text:'',manual:true,requestId:crypto.randomUUID(),media:{kind:voice?'audio':'image',mime,filename,data}});status.textContent='';waRendered='';await loadWaMessages();}
    catch(e){status.textContent=e.message;}
    finally{sending=false;}
    return;
@@ -125,6 +125,6 @@
   }catch(e){status.textContent=e?.name==='NotAllowedError'?'Permita o microfone para gravar áudio.':e?.name==='NotFoundError'?'Nenhum microfone encontrado neste aparelho.':(e?.message||'Não foi possível acessar o microfone.');}
  };
  form.onsubmit=async e=>{e.preventDefault();if(sending||!area.value.trim())return;
-  if(tab==='whatsapp'){if(!waChat)return;const text=area.value.trim();sending=true;status.textContent='Enviando…';try{await waApi('send',{chat:waChat,text,requestId:crypto.randomUUID()});area.value='';drafts['wa:'+waChat]='';persist();status.textContent='';waRendered='';await loadWaMessages();}catch(err){status.textContent=err.message;}finally{sending=false;}return;}
+  if(tab==='whatsapp'){if(!waChat)return;const text=area.value.trim();sending=true;status.textContent='Enviando…';try{await waApi('send',{chat:waChat,text,manual:true,requestId:crypto.randomUUID()});area.value='';drafts['wa:'+waChat]='';persist();status.textContent='';waRendered='';await loadWaMessages();}catch(err){status.textContent=err.message;}finally{sending=false;}return;}
   if(!peer)return;if(pendingSend){status.textContent='Confirme o envio anterior antes de iniciar outra mensagem.';void resumePendingSend();return;}pendingSend={peerEmail:peer,body:area.value.trim(),requestId:crypto.randomUUID()};saveDraft();await resumePendingSend();};area.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened)$('[data-close]').click();});document.addEventListener('pointerdown',()=>{try{audio=new AudioContext();audio.resume();}catch{}},{once:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});window.addEventListener('focus',()=>refresh());window.addEventListener('hashchange',()=>{if(location.hash==='#internal-messages')launcher.click();});applyTab();renderMute();if(location.hash==='#internal-messages')launcher.click();refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);
 })();
