@@ -205,3 +205,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Branch: `claude/rafael-cunha-seo` → `integracao`, a partir de `ae6d2b3` (v824). Arquivos: novo `recovered-live/public/rafael-cunha.html` (título/descrição/canonical/OG, conteúdo completo dos 4 temas, FAQ, JSON-LD ProfilePage+Person+InsuranceAgency com sameAs Instagram), `sitemap.xml` (+URL), `index.html` (founder no schema + link no noscript), landing seguro-de-vida (link interno), novo teste `recovered-live/rafael-cunha-seo.test.mjs`, este registro.
 - Estado: em andamento até CI verde no commit exato, merge, deploy (assets + rota GA4 do injetor para a página nova), verificação ao vivo (200, Content-Type, rotas principais) e registro da publicação. Rollback: republicar versão anterior do Worker e apagar rota do injetor.
 - Indexação: sitemap atualizado; Google leva dias/semanas para indexar/ranquear, sem garantia de posição. Search Console: verificar acesso; sem acesso, passo do Rafael registrado na entrega.
+
+### Publicação 2026-12-21 — página Rafael Cunha (v825)
+- PR #51 mergeada em `integracao` (`e0e799f`), CI verde no commit exato `c94d5a4` (`verify` + `verify-live-runtime`).
+- Publicado Worker **v825** a 100% (assets: manifesto completo 404 arquivos, 4 hashes novos/alterados com tipo correto; código do worker inalterado, bindings/secrets preservados). Rota GA4 do injetor criada para `/rafael-cunha.html` e cache purgado das 4 URLs. Rollback: republicar v824 e apagar a rota do injetor.
+- Verificação ao vivo: `/rafael-cunha.html` 200 `text/html` com título e GA4 `G-KMXEG8YX5T`; home, landing, trabalhe-conosco, minha-apolice, preencher-aplicacao 200; sitemap 200 `application/xml` com a URL nova; `/agentes/whatsapp` redireciona ao login sem sessão.
+- Indexação: sitemap atualizado. Google leva dias/semanas; Search Console sem acesso confirmado — Rafael pode solicitar indexação da URL no Search Console (propriedade affinityfc.org) para acelerar.
