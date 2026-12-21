@@ -4,7 +4,7 @@
   if (path.startsWith("/admin/") || (path === "/candidaturas.html" && query.get("portal") !== "agent")) return;
   if(path!=="/agentes"&&!path.startsWith("/agentes/")&&!path.startsWith("/agent-")&&!(path==="/candidaturas.html"&&query.get("portal")==="agent"))return;
   if(["/agentes","/agentes/login","/agentes/registrar"].includes(path))return;
-  if(!document.querySelector("[data-affinity-messenger],script[data-agent-messenger]")){const m=document.createElement("script");m.src="/internal-messenger.js?v=20261220-ct";m.defer=true;m.dataset.agentMessenger="true";document.head.appendChild(m);}
+  if(!document.querySelector("[data-affinity-messenger],script[data-agent-messenger]")){const m=document.createElement("script");m.src="/internal-messenger.js?v=20261220-audio";m.defer=true;m.dataset.agentMessenger="true";document.head.appendChild(m);}
   if(!document.querySelector('link[href^="/agent-theme.css"]')){const theme=document.createElement('link');theme.rel='stylesheet';theme.href='/agent-theme.css?v=11';document.head.append(theme);}
   if(!document.querySelector('link[href^="/portal-mobile.css"]')){const mobile=document.createElement('link');mobile.rel='stylesheet';mobile.href='/portal-mobile.css?v=2';document.head.append(mobile);const behavior=document.createElement('script');behavior.src='/portal-mobile.js?v=1';behavior.defer=true;document.head.append(behavior);}
   if(!document.querySelector('script[src^="/portal-device.js"]')){const device=document.createElement('script');device.src='/portal-device.js?v=1';device.defer=true;document.head.append(device);}
@@ -87,5 +87,5 @@
     for (const [id, value] of [["unified-reviews-badge", counts.pendingReviews], ["unified-applications-badge", counts.incompleteProfiles]]) { const badge = document.getElementById(id), count = Number(value || 0); if (badge && count > 0) { badge.textContent = count > 99 ? "99+" : String(count); badge.hidden = false; } }
   }).catch(() => {});
   navigationReady.then(()=>import('/menu-communication-counts.js?v=3')).then(module=>module.startMenuCommunicationCounts()).catch(()=>{});
-  if (!document.querySelector("[data-affinity-messenger],script[data-agent-messenger]")) { const messenger = document.createElement("script"); messenger.src = "/internal-messenger.js?v=20261220-ct"; messenger.defer = true; messenger.dataset.agentMessenger = "true"; document.head.appendChild(messenger); }
+  if (!document.querySelector("[data-affinity-messenger],script[data-agent-messenger]")) { const messenger = document.createElement("script"); messenger.src = "/internal-messenger.js?v=20261220-audio"; messenger.defer = true; messenger.dataset.agentMessenger = "true"; document.head.appendChild(messenger); }
 })();
