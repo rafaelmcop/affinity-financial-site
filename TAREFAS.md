@@ -166,3 +166,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Causa provada no código: `readAssistantAudit` exigia `receivedIncluded===true`, mas a ponte só manda essa flag na sessão exclusiva de agentes (`teamReplyReadScope`); na sessão do portal do agente (rota desde v815) a flag nunca vem → sincronização lançava `audit_indisponivel`, engolido pelo chamador → nada espelhado. Teste existente injetava auditoria e não pegava.
 - Correção: worker aceita auditoria sem a flag (modo full traz recebidas); modo send não sincroniza nem avança cursor (não pula respostas); ponte (repo) passa a marcar a flag também fora da sessão de agentes. Cursor não avançou durante o bug, então as respostas desde a troca de rota entram no primeiro sync após publicar.
 - Prova: novo teste pelo caminho real da ponte (mock sem flag) espelha resposta simulada da assistente na conversa Equipe; 6/6 no arquivo.
+
+### Publicação 2026-12-20 noite ET — v822 (áudio, nomes no balão, retorno da assistente)
+- PR #45 mergeado em `integracao` (`eaecb4b`), CI verde no commit exato (`verify` + `verify-live-runtime`).
+- Publicado Worker **v822** a 100% (deployment `dd1c7660`), rollback v821. Assets alterados enviados com `text/javascript` e conferidos ao vivo; patches no bundle com âncoras/marcadores (versões `20261220-audio`, media-draft `?v=3`, normalização MIME nas duas rotas WhatsApp, retorno sem exigência da flag, guarda modo send).
+- Verificação ao vivo: 5 assets alterados 200 `text/javascript` com marcadores novos; home/`/preencher-aplicacao`/`/minha-apolice` 200; `/agentes/whatsapp` e `/agentes/dashboard` redirecionam ao login sem sessão; ponte `/health` ok (versão antiga no Mac — atualização da ponte é follow-up; cliente+worker corrigem o envio).
+- Pendente: verificação logada (pai) e reteste do Rafael — gravar/enviar áudio na tela do WhatsApp e pelo balão, lista do balão com nomes + busca, respostas da Bruna/Beatriz na aba Equipe (entram no primeiro sync).
