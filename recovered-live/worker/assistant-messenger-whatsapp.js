@@ -99,7 +99,11 @@ async function readAssistantAudit(env,owner,cursor){
  url.searchParams.set('cursor',String(Math.max(0,Number(cursor)||0)));
  const r=await bridgeFetch(env)(url,{headers:{authorization:await authorization(env,owner)},signal:AbortSignal.timeout(15000)});
  const data=await r.json();
- if(!r.ok||data.receivedIncluded!==true||!Array.isArray(data.messages))throw Error('audit_indisponivel');
+ // A ponte so marca receivedIncluded na sessao exclusiva de agentes; na
+ // sessao do portal do agente (rota atual) a flag nao vem, mas as recebidas
+ // vem no modo full. Exigir a flag quebrava todo o retorno assistente->
+ // Messenger. Modo send e barrado antes, sem avancar o cursor.
+ if(!r.ok||!Array.isArray(data.messages))throw Error('audit_indisponivel');
  return data;
 }
 
@@ -109,6 +113,9 @@ async function readAssistantAudit(env,owner,cursor){
 export async function syncAssistantWhatsappInbound(env,owner,{audit=null}={}){
  owner=String(owner).toLowerCase();
  if(!env.WHATSAPP_BRIDGE_URL||!env.WHATSAPP_BRIDGE_SECRET)return{inserted:0,skipped:'ponte_indisponivel'};
+ // No modo send a auditoria da ponte exclui recebidas; sincronizar assim
+ // avancaria o cursor por cima das respostas da assistente. Nao sincroniza.
+ if(!audit&&(await whatsappPolicy(env,owner)).mode==='send')return{inserted:0,skipped:'modo_send_sem_retorno'};
  await assistantMessengerWhatsappSchema(env);
  const assistants=(await env.DB.prepare("SELECT p.email,p.name,p.whatsappPhone FROM portalAssistants p JOIN assistantAgentAccess l ON l.assistantId=p.id WHERE lower(l.owner)=? AND l.active=1 AND p.active=1 AND p.deletedAt IS NULL AND p.whatsappPhone IS NOT NULL AND p.whatsappPhone<>''").bind(owner).all()).results||[];
  if(!assistants.length)return{inserted:0,skipped:'sem_assistente_com_whatsapp'};

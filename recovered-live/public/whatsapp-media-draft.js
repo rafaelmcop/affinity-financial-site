@@ -2,6 +2,20 @@
 // WhatsApp nao aceita como imagem. Antes de enviar, converte/reduz para
 // JPEG no proprio aparelho; arquivo pequeno e compativel passa intacto.
 export const MEDIA_MAX_BYTES=8000000;
+// O navegador grava voz como "audio/webm;codecs=opus" (Chrome/Edge),
+// "audio/ogg;codecs=opus" (Firefox) ou "audio/mp4" (Safari), e alguns
+// aparelhos nao preenchem o tipo. A ponte do WhatsApp valida o tipo de
+// forma estrita e rejeitava o audio gravado com o erro generico
+// "Revise o telefone, a mensagem e o arquivo." Normalizar para o tipo
+// base, mapeando apelidos e usando a extensao como reserva.
+export function normalizeAudioMime(mime,filename=''){
+ const base=String(mime||'').toLowerCase().split(';')[0].trim();
+ const aliases={'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/x-mpeg':'audio/mpeg','audio/opus':'audio/ogg','audio/x-wav':'audio/wav','audio/wave':'audio/wav','audio/3gpp':'audio/mp4','audio/amr':'audio/ogg'};
+ if(aliases[base])return aliases[base];
+ if(/^audio\/(ogg|webm|mpeg|mp4|wav)$/.test(base))return base;
+ const ext=String(filename||'').toLowerCase().match(/\.(ogg|opus|webm|mp3|m4a|mp4|wav)$/)?.[1];
+ return {ogg:'audio/ogg',opus:'audio/ogg',webm:'audio/webm',mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',wav:'audio/wav'}[ext]||'audio/webm';
+}
 export function needsImageConversion(blob){
  const type=String(blob?.type||'').toLowerCase();
  return /image\/(heic|heif)/.test(type)||blob.size>MEDIA_MAX_BYTES;
@@ -37,7 +51,7 @@ export function createMediaDraft(root=document){
  function clear(){version++;loading=false;if(reader?.readyState===1)reader.abort();reader=null;if(url)URL.revokeObjectURL(url);url=null;el('mediaImage').value='';el('mediaDraft').hidden=true;for(const id of ['voicePreview','mediaImagePreview','mediaVideoPreview']){const node=el(id);node.pause?.();node.removeAttribute('src');node.hidden=true;}el('mediaProgress').hidden=true;el('mediaStatus').textContent='';}
  function status(text,busy=false){el('mediaStatus').textContent=text;el('mediaProgress').hidden=!busy;if(busy)el('mediaProgress').removeAttribute('value');}
  async function prepare(blob,kind,name){clear();if(!blob.size)throw Error('Selecione um arquivo válido.');
-  let mime=blob.type||'',filename=name;const token=version;
+  let mime=kind==='audio'?normalizeAudioMime(blob.type,name):blob.type||'',filename=name;const token=version;
   if(kind==='image'&&needsImageConversion(blob)){
    el('mediaDraft').hidden=false;status('Preparando a foto…',true);
    blob=await compressImageBlob(blob);if(token!==version)throw new DOMException('Arquivo removido.','AbortError');

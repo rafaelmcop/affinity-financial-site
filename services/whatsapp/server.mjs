@@ -31,7 +31,7 @@ import {downloadMedia} from './download.mjs';
 import {initializeContacts,rememberContact,contactIds,listContacts} from './contacts.mjs';
 
 const {Client,LocalAuth}=whatsapp;
-const bridgeVersion='2026-11-08-automatic-whatsapp-paused-1';
+const bridgeVersion='2026-12-20-audio-mime-1';
 const secret=process.env.WHATSAPP_BRIDGE_SECRET||'';
 if(secret.length<32)throw Error('Configure WHATSAPP_BRIDGE_SECRET com pelo menos 32 caracteres.');
 const dataDir=path.resolve(process.env.WHATSAPP_DATA_DIR||'data');
@@ -53,7 +53,7 @@ const cleanupMedia=()=>{try{const result=pruneMedia(db,mediaDir);const texts=pru
 cleanupMedia();const mediaCleanup=setInterval(cleanupMedia,60000);mediaCleanup.unref();
 const maxSessions=Number(process.env.WHATSAPP_MAX_SESSIONS||1);
 const maxMediaBytes=Math.min(128000000,Math.max(8000000,Number(process.env.WHATSAPP_MAX_MEDIA_BYTES)||64000000));
-const safeChat=value=>groupId(value)||/^\d{8,15}@c\.us$/.test(value)||/^\d{8,20}@lid$/.test(value);
+const safeChat=value=>groupId(value)||/^\d{8,20}@c\.us$/.test(value)||/^\d{8,20}@lid$/.test(value);
 const mediaKind=mime=>mime?.startsWith('image/')?'image':mime?.startsWith('audio/')?'audio':mime?.startsWith('video/')?'video':mime==='application/pdf'?'document':['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel'].includes(mime)?'spreadsheet':'file';
 const mediaFilename=(filename,mime)=>filename||'arquivo'+({'audio/ogg':'.ogg','audio/mpeg':'.mp3','audio/mp4':'.m4a','audio/wav':'.wav','image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','video/mp4':'.mp4','video/webm':'.webm','application/pdf':'.pdf'}[String(mime||'').split(';')[0]]||'');
 const mediaKey=(owner,id)=>createHash('sha256').update(owner+'\0'+id).digest('hex');
@@ -131,7 +131,7 @@ const server=http.createServer(async(req,res)=>{
     if(affiliateOwner(owner)&&!['/connect','/status','/all-contacts','/disconnect'].includes(action))return reply({error:'Ação indisponível para importação de afiliado.'},403);
     if(action==='/send-status'&&req.method==='GET'){const id=url.searchParams.get('requestId')||'';if(!/^[-a-f0-9]{36}$/.test(id))return reply({error:'Identificador inválido.'},400);const row=db.prepare('SELECT state,messageId,errorCode,failureStage,errorHint FROM sends WHERE owner=? AND requestId=?').get(owner,id);return reply(row?{...row,...(row.state==='uncertain'?{error:sendFailureText(row.errorCode)}:{})}:{state:'not_found'},row?200:404);}
     if(action==='/audit-ack'&&req.method==='POST'){try{return reply(acknowledgeArchive(db,owner,await body(req,128000)));}catch{return reply({error:'Confirmação de arquivo inválida.'},400);}}
-    if(action==='/audit'&&req.method==='GET'){const team=teamReplyReadScope(claims);return reply({...auditMessages(db,owner,url.searchParams.get('cursor'),url.searchParams.get('phone'),policy.mode==='send'&&!team),...(team?{receivedIncluded:true}:{})});}
+    if(action==='/audit'&&req.method==='GET'){const team=teamReplyReadScope(claims);return reply({...auditMessages(db,owner,url.searchParams.get('cursor'),url.searchParams.get('phone'),policy.mode==='send'&&!team),...((team||policy.mode!=='send')?{receivedIncluded:true}:{})});}
     if(action==='/connect'&&req.method==='POST'){await connect(owner);return reply({ok:true});}
     const s=sessions.get(owner);if(s)s.lastSeen=Date.now();
     if(action==='/status'&&req.method==='GET')return reply({mode:policy.mode,connectionId:s?.startedAt?String(s.startedAt):null,state:s?.state||'disconnected',number:s?.number||null,qr:s?.qr&&Date.now()-s.qrAt<45000?await QRCode.toDataURL(s.qr,{width:280,margin:2}):null});
@@ -223,9 +223,13 @@ const server=http.createServer(async(req,res)=>{
       if(!sendAllowed(process.env,input,claims))return reply({error:'Envios bloqueados até confirmação do responsável.',code:'sending_disabled'},403);
       if(s?.state!=='ready')return reply({error:'Conecte o WhatsApp primeiro.'},409);
       const chat=String(input.chat||''),text=String(input.text||'').trim(),requestId=String(input.requestId||''),media=input.media;
+      if(media?.kind==='audio'){const base=String(media.mime||'').toLowerCase().split(';')[0].trim();const aliases={'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/opus':'audio/ogg','audio/x-wav':'audio/wav','audio/3gpp':'audio/mp4','audio/amr':'audio/ogg'};media.mime=aliases[base]||base;}
       const validDocument=media?.kind==='file'&&((media.mime==='application/pdf'&&/\.pdf$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'&&/\.xlsx$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.ms-excel'&&/\.xls$/i.test(String(media.filename||''))));
-      const validMedia=media&&['image','audio','video','file'].includes(media.kind)&&typeof media.data==='string'&&media.data.length<=11200000&&((media.kind==='image'&&/^image\/(jpeg|png|webp|gif)$/.test(media.mime))||(media.kind==='audio'&&/^audio\/(ogg|webm|mpeg|mp4|wav)(;.*)?$/.test(media.mime))||(media.kind==='video'&&/^video\/(mp4|webm)$/.test(media.mime))||validDocument);
-      if(!safeChat(chat)||(!text&&!validMedia)||text.length>4000||!/^[-a-f0-9]{36}$/.test(requestId))return reply({error:'Revise o telefone, a mensagem e o arquivo.'},400);
+      const validMedia=media&&['image','audio','video','file'].includes(media.kind)&&typeof media.data==='string'&&media.data.length>0&&media.data.length<=11200000&&((media.kind==='image'&&/^image\/(jpeg|png|webp|gif)$/.test(media.mime))||(media.kind==='audio'&&/^audio\/(ogg|webm|mpeg|mp4|wav)$/.test(media.mime))||(media.kind==='video'&&/^video\/(mp4|webm)$/.test(media.mime))||validDocument);
+      if(!safeChat(chat))return reply({error:'Selecione uma conversa válida para enviar.',code:'invalid_chat'},400);
+      if(!/^[-a-f0-9]{36}$/.test(requestId))return reply({error:'Identificador de envio inválido. Tente novamente.',code:'invalid_request'},400);
+      if(text.length>4000)return reply({error:'Mensagem muito longa.',code:'text_too_long'},400);
+      if(!text&&!validMedia)return reply({error:media?'Formato de arquivo não aceito para envio no WhatsApp.':'Escreva uma mensagem ou anexe um arquivo.',code:'invalid_media'},400);
       const old=db.prepare('SELECT state,messageId FROM sends WHERE owner=? AND requestId=?').get(owner,requestId);
       if(old)return reply({...old,...(old.state==='sent'?{}:{error:'Este envio ainda não foi confirmado. Confira no celular antes de tentar novamente.'})},old.state==='sent'?200:old.state==='pending'&&req.headers.prefer==='respond-async'?202:409);
       if(s.busy||Date.now()-s.lastSend<3000)return reply({error:'Aguarde o envio atual.'},429);
