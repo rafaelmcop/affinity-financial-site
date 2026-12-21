@@ -77,3 +77,43 @@ test('message balloon records and sends voice; without a conversation it explain
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });
+
+// Regressao v822: o balao buscava os contatos pela funcao errada (api da
+// Equipe) e esperava {contacts}; o endpoint real devolve array, como a tela
+// principal. Resultado: so aparecia o rotulo da ponte (numero). Os 4 numeros
+// da foto do Rafael precisam resolver pros nomes do CRM, em formatos variados.
+test('balloon WhatsApp list resolves CRM names for numeric bridge labels',async()=>{
+ const browser=await launchBrowser(),page=await browser.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const chats=[
+  {chat:'18574172755@c.us',label:'+18574172755',phone:'+18574172755',count:0,stamp:4},
+  {chat:'17818662289@c.us',label:'+17818662289',phone:'+17818662289',count:0,stamp:3},
+  {chat:'19789629145@c.us',label:'+19789629145',phone:'+19789629145',count:0,stamp:2},
+  {chat:'17746026977@c.us',label:'+17746026977',phone:'+17746026977',count:0,stamp:1},
+ ];
+ const contacts=[
+  {name:'Andreia Fenanda de Freitas',phone:'(857) 417-2755'},
+  {name:'Mario Junior DaSilva Pereira',whatsapp:'+1 (781) 866-2289'},
+  {name:'Lizia',phone:'9789629145'},
+  {name:'Byanca De Oliveira Silva',whatsapp:'17746026977'},
+ ];
+ await page.setRequestInterception(true);
+ page.on('request',async r=>{const u=new URL(r.url());try{
+  if(u.pathname==='/agentes/dashboard')return r.respond({status:200,contentType:'text/html',body:'<!doctype html><html><head></head><body><h1>Inicio</h1><script src="/internal-messenger.js"></script></body></html>'});
+  if(u.pathname==='/internal-messenger.js')return r.respond({status:200,contentType:'text/javascript',body:await readFile(new URL('./public/internal-messenger.js',import.meta.url),'utf8')});
+  if(u.pathname.startsWith('/api/agent/whatsapp/')){const a=u.pathname.split('/').pop();const body=a==='chats'?chats:a==='contacts'?contacts:a==='messages'?[]:{state:'ready'};return r.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});}
+  if(u.pathname.startsWith('/api/'))return r.respond({status:200,contentType:'application/json',body:JSON.stringify({result:{data:{json:{self:'rafael@test',peers:[]}}}})});
+  return r.respond({status:200,contentType:'text/javascript',body:''});
+ }catch{r.abort()}});
+ try{
+  await page.goto('https://example.test/agentes/dashboard');
+  await page.waitForSelector('.im-launch');await page.click('.im-launch');
+  await page.waitForFunction(()=>document.querySelector('.im-wa-contacts')?.textContent.includes('Andreia Fenanda de Freitas'));
+  const text=await page.evaluate(()=>document.querySelector('.im-wa-contacts').textContent);
+  for(const name of ['Andreia Fenanda de Freitas','Mario Junior DaSilva Pereira','Lizia','Byanca De Oliveira Silva'])assert.ok(text.includes(name),name);
+  // Busca por nome filtra.
+  await page.type('.im-search input','Byanca');
+  await page.waitForFunction(()=>{const t=document.querySelector('.im-wa-contacts').textContent;return t.includes('Byanca')&&!t.includes('Andreia');});
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});
