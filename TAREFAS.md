@@ -160,3 +160,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 
 ### Adicional 2026-12-20 20:21 ET — nomes no balão
 - Relato Rafael (foto): lista do WhatsApp no balão mostra só números, sem nome do contato; tela principal mostra nomes. Causa: balão usava só `label` da bridge; tela principal cruza com contatos CRM/leads (`/api/agent/whatsapp/contacts`). Correção no mesmo branch/publicação: balão busca os mesmos contatos (cache 5 min), mostra nome (número secundário), busca por nome, título da conversa com nome. Teste do balão estendido: nome exibido + busca "mario" encontra.
+
+### Adicional 2026-12-20 20:25 ET — retorno assistente→Messenger
+- Relato Rafael (fotos): Bruna e Beatriz responderam pelo WhatsApp delas e as respostas não aparecem na aba Equipe (só as enviadas por ele).
+- Causa provada no código: `readAssistantAudit` exigia `receivedIncluded===true`, mas a ponte só manda essa flag na sessão exclusiva de agentes (`teamReplyReadScope`); na sessão do portal do agente (rota desde v815) a flag nunca vem → sincronização lançava `audit_indisponivel`, engolido pelo chamador → nada espelhado. Teste existente injetava auditoria e não pegava.
+- Correção: worker aceita auditoria sem a flag (modo full traz recebidas); modo send não sincroniza nem avança cursor (não pula respostas); ponte (repo) passa a marcar a flag também fora da sessão de agentes. Cursor não avançou durante o bug, então as respostas desde a troca de rota entram no primeiro sync após publicar.
+- Prova: novo teste pelo caminho real da ponte (mock sem flag) espelha resposta simulada da assistente na conversa Equipe; 6/6 no arquivo.

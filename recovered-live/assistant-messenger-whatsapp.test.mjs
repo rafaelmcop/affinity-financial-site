@@ -94,3 +94,22 @@ test('rota e o WhatsApp do portal do agente, nunca o exclusivo de agentes',async
   assert.ok(!String(claims.owner).includes('agent-team'));
  }finally{f.close();}
 });
+
+test('retorno pela ponte real: auditoria sem receivedIncluded espelha resposta da assistente',async()=>{
+ const f=fixture();try{
+  // Resposta identica a da ponte na sessao do portal do agente: sem a flag
+  // receivedIncluded (ela so vem na sessao exclusiva de agentes).
+  f.env.WHATSAPP_RELAY={fetch:async(url)=>{
+   const cursor=Number(new URL(String(url)).searchParams.get('cursor')||0);
+   if(cursor>=1)return Response.json({messages:[],cursor,more:false});
+   return Response.json({messages:[{cursor:1,direction:'received',id:'wa-1',phone:'18575550100@c.us',body:'Oi, ja subi a apolice'}],cursor:1,more:false});
+  }};
+  const result=await syncAssistantWhatsappInbound(f.env,'a@example.invalid');
+  assert.equal(result.inserted,1);
+  const rows=f.db.prepare('SELECT senderEmail,recipientEmail,body FROM portalMessages').all();
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].senderEmail,'assistant@example.invalid');
+  assert.equal(rows[0].recipientEmail,'a@example.invalid');
+  assert.equal(rows[0].body,'Oi, ja subi a apolice');
+ }finally{f.close();}
+});
