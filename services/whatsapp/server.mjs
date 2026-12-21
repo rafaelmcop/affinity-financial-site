@@ -31,7 +31,7 @@ import {downloadMedia} from './download.mjs';
 import {initializeContacts,rememberContact,contactIds,listContacts} from './contacts.mjs';
 
 const {Client,LocalAuth}=whatsapp;
-const bridgeVersion='2026-12-20-audio-mime-1';
+const bridgeVersion='2026-12-20-envio-manual-audio-1';
 const secret=process.env.WHATSAPP_BRIDGE_SECRET||'';
 if(secret.length<32)throw Error('Configure WHATSAPP_BRIDGE_SECRET com pelo menos 32 caracteres.');
 const dataDir=path.resolve(process.env.WHATSAPP_DATA_DIR||'data');
@@ -223,7 +223,7 @@ const server=http.createServer(async(req,res)=>{
       if(!sendAllowed(process.env,input,claims))return reply({error:'Envios bloqueados até confirmação do responsável.',code:'sending_disabled'},403);
       if(s?.state!=='ready')return reply({error:'Conecte o WhatsApp primeiro.'},409);
       const chat=String(input.chat||''),text=String(input.text||'').trim(),requestId=String(input.requestId||''),media=input.media;
-      if(media?.kind==='audio'){const base=String(media.mime||'').toLowerCase().split(';')[0].trim();const aliases={'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/opus':'audio/ogg','audio/x-wav':'audio/wav','audio/3gpp':'audio/mp4','audio/amr':'audio/ogg'};media.mime=aliases[base]||base;}
+      if(media&&typeof media==='object'){const base=String(media.mime||'').toLowerCase().split(';')[0].trim();const aliases={'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/mp3':'audio/mpeg','audio/x-mpeg':'audio/mpeg','audio/opus':'audio/ogg','audio/x-wav':'audio/wav','audio/wave':'audio/wav','audio/3gpp':'audio/mp4','audio/amr':'audio/ogg','audio/x-webm':'audio/webm','image/jpg':'image/jpeg'};media.mime=aliases[base]||base;if(!['image','audio','video','file'].includes(media.kind))media.kind=media.mime.startsWith('image/')?'image':media.mime.startsWith('audio/')?'audio':media.mime.startsWith('video/')?'video':'file';if(media.kind==='audio'&&!/^audio\/(ogg|webm|mpeg|mp4|wav)$/.test(media.mime))media.mime='audio/webm';if(typeof media.data==='string')media.data=media.data.replace(/^data:[^,]*,/,'').replace(/\s+/g,'');}
       const validDocument=media?.kind==='file'&&((media.mime==='application/pdf'&&/\.pdf$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'&&/\.xlsx$/i.test(String(media.filename||'')))||(media.mime==='application/vnd.ms-excel'&&/\.xls$/i.test(String(media.filename||''))));
       const validMedia=media&&['image','audio','video','file'].includes(media.kind)&&typeof media.data==='string'&&media.data.length>0&&media.data.length<=11200000&&((media.kind==='image'&&/^image\/(jpeg|png|webp|gif)$/.test(media.mime))||(media.kind==='audio'&&/^audio\/(ogg|webm|mpeg|mp4|wav)$/.test(media.mime))||(media.kind==='video'&&/^video\/(mp4|webm)$/.test(media.mime))||validDocument);
       if(!safeChat(chat))return reply({error:'Selecione uma conversa válida para enviar.',code:'invalid_chat'},400);
