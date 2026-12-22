@@ -1,5 +1,5 @@
 import AgentEmailReviews from './AgentEmailReviews.js?v=2';
-import BirthdayAlerts from './AgentBirthdayAlerts.js?v=6';
+import BirthdayAlerts from './AgentBirthdayAlerts.js?v=7';
 import {
   t as i,
   r as k,
@@ -191,8 +191,13 @@ function H() {
                                           type: "button",
                                           disabled: p.isPending,
                                           onClick: async () => {
-                                            (await p.mutateAsync({ id: t.id }),
-                                              await r.refetch());
+                                            await p.mutateAsync({ id: t.id });
+                                            window.dispatchEvent(
+                                              new Event(
+                                                "affinity-notifications-changed"
+                                              )
+                                            );
+                                            await r.refetch();
                                           },
                                           className:
                                             "ml-auto rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-gray-200 transition hover:border-white/40 hover:bg-white/10 disabled:opacity-50",
@@ -280,6 +285,69 @@ function H() {
                                           children: t.clientId
                                             ? "Abrir conversa e tomar ação"
                                             : "Abrir apólices e tomar ação",
+                                        }),
+                                      ],
+                                    }),
+                                    // Rafael 2026-12-22: cada item da central
+                                    // pode ser concluido/removido depois de
+                                    // resolvido, persistente por usuario
+                                    // (notification-actions) e o contador
+                                    // baixa no refetch + sino atualizado.
+                                    e.jsxs("div", {
+                                      className:
+                                        "mt-3 flex flex-wrap items-center gap-3 border-t border-amber-200/10 pt-3",
+                                      children: [
+                                        e.jsx("button", {
+                                          type: "button",
+                                          onClick: async () => {
+                                            const { notificationAction } =
+                                              await import(
+                                                "/notification-actions.js?v=1"
+                                              );
+                                            if (
+                                              await notificationAction(
+                                                "payment",
+                                                t.id,
+                                                "complete"
+                                              )
+                                            ) {
+                                              window.dispatchEvent(
+                                                new Event(
+                                                  "affinity-notifications-changed"
+                                                )
+                                              );
+                                              await r.refetch();
+                                            }
+                                          },
+                                          className:
+                                            "rounded-full border border-emerald-300/40 px-3 py-1 text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/10",
+                                          children: "Marcar como concluído",
+                                        }),
+                                        e.jsx("button", {
+                                          type: "button",
+                                          onClick: async () => {
+                                            const { notificationAction } =
+                                              await import(
+                                                "/notification-actions.js?v=1"
+                                              );
+                                            if (
+                                              await notificationAction(
+                                                "payment",
+                                                t.id,
+                                                "archive"
+                                              )
+                                            ) {
+                                              window.dispatchEvent(
+                                                new Event(
+                                                  "affinity-notifications-changed"
+                                                )
+                                              );
+                                              await r.refetch();
+                                            }
+                                          },
+                                          className:
+                                            "ml-auto rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-gray-200 transition hover:border-white/40 hover:bg-white/10",
+                                          children: "Remover",
                                         }),
                                       ],
                                     }),

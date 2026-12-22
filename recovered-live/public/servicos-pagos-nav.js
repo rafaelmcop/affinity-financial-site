@@ -29,6 +29,24 @@
       const label = labels[language()];
       if (link.textContent !== label) link.textContent = label;
     });
+    // Painel do menu mobile: os links da barra ficam ocultos no compacto,
+    // entao o mesmo link entra no painel (uma vez), no estilo dos itens dele.
+    document.querySelectorAll('.public-mobile-panel').forEach((panel) => {
+      if (panel.querySelector('[data-paid-services-nav-mobile]')) return;
+      const item = panel.querySelector('button');
+      const link = document.createElement('a');
+      link.href = '/servicos-pagos.html';
+      link.dataset.paidServicesNavMobile = 'true';
+      link.textContent = labels[language()];
+      link.className = item ? item.className : '';
+      link.style.display = 'block';
+      link.style.textDecoration = 'none';
+      panel.appendChild(link);
+    });
+    document.querySelectorAll('[data-paid-services-nav-mobile]').forEach((link) => {
+      const label = labels[language()];
+      if (link.textContent !== label) link.textContent = label;
+    });
   }
   install();
   const observer = new MutationObserver(install);

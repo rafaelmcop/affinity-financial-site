@@ -11,6 +11,12 @@
 .public-site-nav .public-nav-links button{white-space:nowrap}
 .public-site-nav .public-nav-actions{flex:0 0 auto;gap:10px}
 .public-site-nav .public-login-menu{display:block!important;flex-shrink:0}
+/* Um so caminho de login (Rafael 2026-12-22): o botao Login do topo fica
+   visivel tambem no mobile, com os quatro perfis (Cliente/Agente/Afiliado/
+   Administrador) no dropdown; a caixa LOGIN repetida dentro do painel do
+   menu mobile sai, para nao duplicar. O painel fica so com a navegacao. */
+.public-site-nav .public-mobile-panel>div{display:none!important}
+.public-site-nav .public-login-menu>div{max-width:calc(100vw - 24px)}
 .public-site-nav .public-mobile-toggle{width:44px;height:44px;align-items:center;justify-content:center;flex-shrink:0}
 .public-site-nav[data-compact=true] .public-nav-links{display:flex!important;position:absolute;visibility:hidden;pointer-events:none}
 .public-site-nav[data-compact=true] .public-mobile-toggle{display:flex!important}

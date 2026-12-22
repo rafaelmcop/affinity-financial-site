@@ -8,6 +8,10 @@ export function birthdayWhatsapp(client,agent,year){
  const signature=String(agent.messageSignature||'{agente_nome} | Affinity Financial Consulting\n{agente_telefone}').replaceAll('{agente_nome}',agent.name||'Seu agente').replaceAll('{agente}',agent.name||'Seu agente').replaceAll('{agente_telefone}',agent.phone||agent.whatsapp||'').replaceAll('{agente_whatsapp}',agent.whatsapp||agent.phone||'').replaceAll('{agente_email}',agent.contactEmail||agent.email||'').replaceAll('{telefone do agente}',agent.phone||'').replaceAll('{email do agente}',agent.contactEmail||agent.email||'');
  return `Feliz aniversário, ${client.name}! 🎉 ${wishes[seed%5]}\n\n${closings[Math.floor(seed/5)%5]}\n\n${signature}`;
 }
+// Dispensar aniversario da central (Rafael 2026-12-22): fingerprint estavel
+// do dia gravado via /api/portal/notice-read (persistente por usuario);
+// quem dispensou nao ve mais o item naquele dia e o contador baixa.
+export function birthdayDismissFingerprint(clientId,day){let hash=14695981039346656037n;for(const c of `birthday-dismiss|${clientId}|${day}`){hash^=BigInt(c.codePointAt(0));hash=BigInt.asUintN(64,hash*1099511628211n);}return hash.toString(16).padStart(16,'0');}
 export async function birthdayAlerts(env,owner,now=new Date()){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
  const offsetLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'shortOffset'}).formatToParts(now).find(p=>p.type==='timeZoneName').value;
@@ -21,9 +25,13 @@ export async function birthdayAlerts(env,owner,now=new Date()){
  const applications=(await env.DB.prepare('SELECT clientName,birthDate FROM agentApplications WHERE lower(agentEmail)=?').bind(owner).all()).results||[];
  const holds=(await env.DB.prepare("SELECT clientId,day,reason FROM birthdayIdentityHolds WHERE owner=? AND day IN (?,'*')").bind(owner,parts.year+'-'+parts.month+'-'+parts.day).all()).results||[];
  const contacts=(await env.DB.prepare('SELECT id,name,email,birthDate,phone,whatsapp FROM crmClients WHERE lower(assignedAdminEmail)=?').bind(owner).all()).results||[];
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS portalNoticeRead(owner TEXT NOT NULL,fingerprint TEXT NOT NULL,readAt INTEGER NOT NULL,PRIMARY KEY(owner,fingerprint))').run();
+ const dismissed=new Set(((await env.DB.prepare('SELECT fingerprint FROM portalNoticeRead WHERE owner=?').bind('account:'+String(owner).toLowerCase()).all()).results||[]).map(row=>row.fingerprint));
+ const today=parts.year+'-'+parts.month+'-'+parts.day;
  const phoneKey=value=>String(value||'').replace(/\D/g,'').slice(-10);
  const result=[];
  for(const c of clients){
+ if(dismissed.has(birthdayDismissFingerprint(c.id,today)))continue;
  if(!birthdayIdentitySafe(c,policies,applications)||holds.some(row=>Number(row.clientId)===Number(c.id)&&row.day==='*'))continue;
  const sameEmail=contacts.filter(row=>String(c.email||'').trim()&&String(row.email||'').trim().toLowerCase()===String(c.email).trim().toLowerCase());
  const emailConflict=birthdayRecipientConflict(sameEmail,parts.year+'-'+parts.month+'-'+parts.day);
@@ -34,7 +42,7 @@ export async function birthdayAlerts(env,owner,now=new Date()){
  const failed=await env.DB.prepare("SELECT l.errorMessage FROM crmDeliveryLogs l JOIN scheduledMessages m ON m.id=l.messageId WHERE lower(l.agentEmail)=? AND m.occasion='birthday' AND l.clientId=? AND l.status='failed' AND date(l.attemptedAt,?)=? ORDER BY l.attemptedAt DESC LIMIT 1").bind(owner,c.id,offset,parts.year+'-'+parts.month+'-'+parts.day).first();
  const disabled=await env.DB.prepare("SELECT 1 FROM crmAutomationSubscriptions WHERE lower(agentEmail)=? AND clientId=? AND occasion='birthday' AND isActive=0").bind(owner,c.id).first();
  const eligible=messages.some(m=>{if(m.clientId&&Number(m.clientId)!==Number(c.id))return false;if(m.selectedClientIds){try{if(!JSON.parse(m.selectedClientIds).map(Number).includes(Number(c.id)))return false;}catch{return false;}}if(m.audience==='group'&&m.recipientGroup&&!m.selectedClientIds)return m.recipientGroup==='leads'?['new','contacted','meeting','proposal','first_meeting','followup_documents','followup_service','followup_application','followup_review'].includes(c.status):m.recipientGroup===c.status;return true;});
- result.push({id:c.id,name:c.name,phone:c.whatsapp||c.phone,birthDate:personBirthDate(c.birthDate),sharedPhone,sharedEmail:sameEmail.length>1,emailReviewReason:emailConflict?'Mesmo e-mail e aniversário em cadastros com nomes diferentes; confirme a identidade antes de enviar.':hold?.reason||null,emailStatus:emailConflict?'shared_email_review':recipientState?.state==='claimed'?'delivery_review':hold?'identity_review':sent?'sent':!emailConfigured?'not_configured':!c.email?'no_email':disabled?'disabled':failed?'failed':eligible?'scheduled':'not_scheduled',sentAt:hold?null:sent?.sentAt||null,whatsappMessage:birthdayWhatsapp(c,agent,parts.year)});
+ result.push({id:c.id,dismissFingerprint:birthdayDismissFingerprint(c.id,today),name:c.name,phone:c.whatsapp||c.phone,birthDate:personBirthDate(c.birthDate),sharedPhone,sharedEmail:sameEmail.length>1,emailReviewReason:emailConflict?'Mesmo e-mail e aniversário em cadastros com nomes diferentes; confirme a identidade antes de enviar.':hold?.reason||null,emailStatus:emailConflict?'shared_email_review':recipientState?.state==='claimed'?'delivery_review':hold?'identity_review':sent?'sent':!emailConfigured?'not_configured':!c.email?'no_email':disabled?'disabled':failed?'failed':eligible?'scheduled':'not_scheduled',sentAt:hold?null:sent?.sentAt||null,whatsappMessage:birthdayWhatsapp(c,agent,parts.year)});
  }
  return result;
 }
