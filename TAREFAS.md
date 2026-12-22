@@ -211,3 +211,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Achado: já existia `/depoimentos/<id>` + envio em `/agentes/depoimentos`. Lacunas: página única dinâmica, Trabalhe conosco, texto do grupo, contato além do Calendly, nome+contato salvo, reenvio bloqueado.
 - Branch: `claude/video-compartilhar` → `integracao`, a partir de `e0e799f` (v825). Arquivos: `recovered-live/worker/testimonial-pages.js`, `recovered-live/worker/agent-testimonial-sharing.js`, `recovered-live/public/agent-testimonials.js/.html`, testes `testimonial-pages.test.mjs`/`agent-testimonial-sharing.test.mjs`, este registro.
 - Publicação autorizada por Rafael nesta tarefa; rollback republicar v825. Estado: em andamento até CI verde no commit exato, merge, deploy e verificação ao vivo (mobile+desktop, Content-Type) antes de entregar. Teste de envio só para o próprio Rafael.
+
+## Balão lento + microfone pedindo permissão — Muse (2026-12-21 19:53/19:55 ET)
+- Responsável: Muse. Rafael: gravar áudio pelo balão fica pedindo pra permitir o microfone já permitido (atualizou e nada); balão muito lento/pesado.
+- Causas: polling de 5s recarregando presença+lista WhatsApp+histórico; nome de cada conversa varrendo todos os contatos a cada render; microfone pedindo acesso a cada gravação, sem timeout nem estado de permissão.
+- Correção: mapa telefone→nome (O(1)), lista limitada a 100, chats WhatsApp a cada 15s, presença a cada 15s com balão fechado, busca com debounce; microfone reutiliza o stream (não pede de novo), lê estado da permissão, timeout de 8s e erros claros (bloqueado/ocupado/sem microfone). Envio do áudio continua dependendo do restart da ponte no Mac mini desbloqueado.
+- Branch: `claude/balao-rapido-microfone` → `integracao`. Arquivos: `public/internal-messenger.js`, versões de script `20261221-balao1`, este registro. Publicação autorizada; rollback republicar versão anterior (v826).
