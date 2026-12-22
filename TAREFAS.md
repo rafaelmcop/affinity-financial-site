@@ -211,3 +211,15 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Achado: já existia `/depoimentos/<id>` + envio em `/agentes/depoimentos`. Lacunas: página única dinâmica, Trabalhe conosco, texto do grupo, contato além do Calendly, nome+contato salvo, reenvio bloqueado.
 - Branch: `claude/video-compartilhar` → `integracao`, a partir de `e0e799f` (v825). Arquivos: `recovered-live/worker/testimonial-pages.js`, `recovered-live/worker/agent-testimonial-sharing.js`, `recovered-live/public/agent-testimonials.js/.html`, testes `testimonial-pages.test.mjs`/`agent-testimonial-sharing.test.mjs`, este registro.
 - Publicação autorizada por Rafael nesta tarefa; rollback republicar v825. Estado: em andamento até CI verde no commit exato, merge, deploy e verificação ao vivo (mobile+desktop, Content-Type) antes de entregar. Teste de envio só para o próprio Rafael.
+
+## Balão lento + microfone pedindo permissão — Muse (2026-12-21 19:53/19:55 ET)
+- Responsável: Muse. Rafael: gravar áudio pelo balão fica pedindo pra permitir o microfone já permitido (atualizou e nada); balão muito lento/pesado.
+- Causas: polling de 5s recarregando presença+lista WhatsApp+histórico; nome de cada conversa varrendo todos os contatos a cada render; microfone pedindo acesso a cada gravação, sem timeout nem estado de permissão.
+- Correção: mapa telefone→nome (O(1)), lista limitada a 100, chats WhatsApp a cada 15s, presença a cada 15s com balão fechado, busca com debounce; microfone reutiliza o stream (não pede de novo), lê estado da permissão, timeout de 8s e erros claros (bloqueado/ocupado/sem microfone). Envio do áudio continua dependendo do restart da ponte no Mac mini desbloqueado.
+- Branch: `claude/balao-rapido-microfone` → `integracao`. Arquivos: `public/internal-messenger.js`, versões de script `20261221-balao1`, este registro. Publicação autorizada; rollback republicar versão anterior (v826).
+
+### Publicação 2026-12-21 noite ET — vídeo compartilhável (v826) + fusão Hugo
+- PR #53 mergeada em `integracao` (`65fd026`), CI verde no commit exato `725ecea` (`verify` + `verify-live-runtime`).
+- Publicado Worker **v826** (assets manifesto 404, 2 alterados com tipo correto; bundle patchado por âncoras, bindings/secrets preservados). Rollback: republicar v825.
+- Verificação ao vivo: `/video?v=60045` 200 com texto do grupo, Trabalhe conosco, telefone, canonical e og:image; link antigo `/depoimentos/60045` 200; lista `/depoimentos` apontando pra `/video?v=`; home, rafael-cunha.html 200; assets `text/javascript`/`text/html`; `/agentes/whatsapp` redireciona ao login sem sessão.
+- Fusão pontual Hugo Dos Santos da Silva (pedido Rafael 19:26, e-mail certo confirmado 19:27): duas fichas (Calendly out/2026 com e-mail errado do agendamento; importação Five Rings nov/2026 com e-mail certo), mesma apólice nas duas. Fundidas na ficha do e-mail certo: telefone/endereço/nascimento copiados, vínculos reapontados (apólice ativa, reunião, 13 e-mails, 15 atividades, 132 auditorias WhatsApp, 13 entregas), apólice duplicada inativa removida, ficha duplicada removida. Busca passa a mostrar uma ficha só. Fusão geral dos 85 grupos segue em janela separada.
