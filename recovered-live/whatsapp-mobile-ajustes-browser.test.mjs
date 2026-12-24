@@ -206,3 +206,37 @@ test('balao: trocar de conversa limpa na hora e carrega direto, sem misturar',as
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+// Reteste Rafael 2026-12-23 noite (video 2): balao ok, tela principal so a
+// primeira conversa abre; Bruna/Beatriz/Danilo so escurecem. Toque longo /
+// com leve movimento no iOS cancela o click: abrir no fim do toque se o dedo
+// ainda esta sobre a mesma linha, sem limite de tempo. Historico com
+// audio/imagem (e midia quebrada) nao pode impedir a abertura.
+test('mobile tela principal: toque longo sem click abre conversa com audio/imagem',async()=>{
+ const msgs={
+  '17745550101@c.us':[{id:'t1',direction:'sent',text:'so texto',stamp:1700000000,ack:3}],
+  '18576151921@c.us':[
+   {id:'a1',direction:'received',type:'audio',media:{kind:'audio',mime:'audio/ogg'},stamp:1700000001},
+   {id:'i1',direction:'received',type:'image',media:{kind:'image',mime:'image/jpeg',url:'/gone.jpg'},stamp:1700000002},
+   {id:'x1',direction:'received',type:'image',media:null,stamp:1700000003},
+  ],
+ };
+ const f=await fixture(msgs);try{
+  // Toque longo (1,2s) com leve movimento dentro da linha, sem click no fim.
+  await f.page.evaluate(async()=>{
+   const b=document.querySelector('[data-chat="18576151921@c.us"]'),r=b.getBoundingClientRect();
+   const x=r.left+40,y=r.top+r.height/2;
+   b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:x,clientY:y,pointerId:9}));
+   await new Promise(res=>setTimeout(res,1200));
+   document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:x+45,clientY:y+10,pointerId:9}));
+  });
+  await f.page.waitForFunction(()=>!document.getElementById('app').classList.contains('show-list'),{timeout:3000});
+  let s=await state(f.page);assert.match(s.name,/Outro|857/);
+  await f.page.waitForFunction(()=>document.querySelectorAll('#messages [data-message-id]').length>=3,{timeout:3000});
+  // Volta e abre a de texto, depois grupo pelo filtro de grupos nao e exigido aqui.
+  await f.page.tap('#menu');
+  await f.page.tap('[data-chat="17745550101@c.us"]');
+  await f.page.waitForFunction(()=>document.getElementById('messages').textContent.includes('so texto'));
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
