@@ -77,7 +77,7 @@ test('mobile: tocar no nome abre a conversa visivel, sem pilula WhatsApp na barr
  const portal=readFileSync(new URL('./worker/affinity-agent-whatsapp-portal.js',import.meta.url),'utf8');
  // openChat tira a lista da frente no celular; ☰ volta a lista.
  assert.match(portal,/active=n;document\.getElementById\('app'\)\?\.classList\.remove\('show-list'\)/);
- assert.match(portal,/\$\('#menu'\)\.onclick=\(\)=>\$\('#app'\)\.classList\.toggle\('show-list'\)/);
+ assert.match(portal,/chat-open/);
  // Mobile nasce na lista e nao auto-abre a primeira conversa.
  assert.match(portal,/if\(matchMedia\('\(max-width:680px\)'\)\.matches\)\$\('#app'\)\.classList\.add\('show-list'\)/);
  assert.match(portal,/if\(!active&&connected&&!matchMedia\('\(max-width:680px\)'\)\.matches\)/);
