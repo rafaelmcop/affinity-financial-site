@@ -5,7 +5,7 @@ const chats=[
  {chat:'18576151921@c.us',label:'Outro Contato',phone:'+18576151921',archived:false,isGroup:false,stamp:2,count:0},
  {chat:'123456789@g.us',label:'Grupo Arquivado',archived:true,isGroup:true,stamp:1,count:6880},
 ];
-async function fixture(){
+async function fixture(messagesByChat=null,delayMs=0){
  const browser=await launchBrowser(),page=await browser.newPage(),errors=[],sends=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
@@ -14,7 +14,8 @@ async function fixture(){
   if(u.pathname==='/agentes/whatsapp')return r.respond({status:200,contentType:'text/html',body:renderWhatsAppPage()});
   if(u.pathname.startsWith('/api/agent/whatsapp/')){const action=u.pathname.split('/').pop();
    if(action==='send')sends.push(JSON.parse(r.postData()||'{}'));
-   const body=action==='contacts'?[]:action==='chats'?chats:action==='messages'?[{id:'m1',direction:'received',text:'oi',stamp:Date.now()}]:action==='send'?{state:'sent'}:{state:'ready',number:'18574218325'};
+   if(action==='messages'&&delayMs)await new Promise(res=>setTimeout(res,delayMs));
+   const body=action==='contacts'?[]:action==='chats'?chats:action==='messages'?(messagesByChat?.[u.searchParams.get('chat')]||[{id:'m1',direction:'received',text:'oi',stamp:Date.now()}]):action==='send'?{state:'sent'}:{state:'ready',number:'18574218325'};
    return r.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});}
   if(['/whatsapp-media-draft.js','/whatsapp-send-receipt.js'].includes(u.pathname))return r.respond({status:200,contentType:'text/javascript',body:await readFile(new URL('./public'+u.pathname,import.meta.url),'utf8')});
   return r.respond({status:200,contentType:u.pathname.endsWith('.css')?'text/css':'text/javascript',body:''});
@@ -111,4 +112,97 @@ test('mobile: conversa filtrada abre no pointerup mesmo sem click, e Nova conver
   assert.equal(await f.page.$eval('#newModal',e=>e.hidden),false);
   assert.deepEqual(f.errors,[]);
  }finally{await f.browser.close();}
+});
+
+
+// Reteste Rafael 2026-12-23 (video): a primeira conversa abre, as outras so
+// escurecem. O gesto precisa abrir mesmo se o iOS cancelar o pointerup/click
+// e a lista nao pode trocar o no da linha sob o dedo. Trocar de conversa
+// mostra so as mensagens dela, com cache ao voltar.
+test('mobile: varias conversas seguidas abrem, inclusive com gesto cancelado, sem misturar mensagens',async()=>{
+ const msgs={
+  '17745550101@c.us':[{id:'a1',direction:'sent',text:'mensagem da conversa A',stamp:1700000000}],
+  '18576151921@c.us':[{id:'b1',direction:'received',text:'mensagem da conversa B',stamp:1700000001}],
+ };
+ const f=await fixture(msgs,400);try{
+  // No da linha e reaproveitado entre renderizacoes (nunca trocado sob o dedo).
+  const sameNode=await f.page.evaluate(async()=>{
+   const before=document.querySelector('[data-chat="18576151921@c.us"]');
+   const filter=document.getElementById('filter');
+   filter.value='Outro';filter.dispatchEvent(new Event('input'));
+   filter.value='';filter.dispatchEvent(new Event('input'));
+   return document.querySelector('[data-chat="18576151921@c.us"]')===before;
+  });
+  assert.equal(sameNode,true);
+  await f.page.tap('[data-chat="17745550101@c.us"]');
+  await f.page.waitForFunction(()=>document.getElementById('messages').textContent.includes('mensagem da conversa A'));
+  await f.page.tap('#menu');
+  await f.page.waitForFunction(()=>document.getElementById('app').classList.contains('show-list'));
+  // Gesto cujo pointerup/click o iOS cancela (pointercancel com pouco movimento): abre mesmo assim.
+  await f.page.evaluate(()=>{
+   const b=document.querySelector('[data-chat="18576151921@c.us"]'),r=b.getBoundingClientRect();
+   const opts={bubbles:true,clientX:r.left+30,clientY:r.top+20,pointerId:7};
+   b.dispatchEvent(new PointerEvent('pointerdown',opts));
+   b.dispatchEvent(new PointerEvent('pointercancel',{...opts,clientX:r.left+36,clientY:r.top+24}));
+  });
+  await f.page.waitForFunction(()=>!document.getElementById('app').classList.contains('show-list'));
+  // Enquanto carrega, nunca mostra a mensagem da conversa anterior.
+  assert.ok(!(await f.page.$eval('#messages',e=>e.textContent)).includes('conversa A'));
+  await f.page.waitForFunction(()=>document.getElementById('messages').textContent.includes('mensagem da conversa B'));
+  assert.ok(!(await f.page.$eval('#messages',e=>e.textContent)).includes('conversa A'));
+  // Voltar pra A: cache mostra na hora, sem esperar a rede lenta.
+  await f.page.tap('#menu');
+  await f.page.tap('[data-chat="17745550101@c.us"]');
+  await f.page.waitForFunction(()=>document.getElementById('messages').textContent.includes('mensagem da conversa A'),{timeout:300});
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
+
+// Balao (reteste Rafael 2026-12-23): trocar de conversa nao pode mostrar as
+// mensagens da anterior nem ficar em branco esperando o polling de 15s.
+test('balao: trocar de conversa limpa na hora e carrega direto, sem misturar',async()=>{
+ const {launchBrowser}=await import('./test-support/browser.mjs');
+ const browser=await launchBrowser(),page=await browser.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const chats=[
+  {chat:'17745550101@c.us',label:'Conversa A',phone:'+17745550101',count:0,stamp:2},
+  {chat:'18576151921@c.us',label:'Conversa B',phone:'+18576151921',count:0,stamp:1},
+ ];
+ const msgs={
+  '17745550101@c.us':[{direction:'sent',body:'mensagem da conversa A',stamp:1700000000,ack:3}],
+  '18576151921@c.us':[{direction:'received',body:'mensagem da conversa B',stamp:1700000001}],
+ };
+ await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+ await page.setRequestInterception(true);
+ page.on('request',async r=>{const u=new URL(r.url());try{
+  if(u.pathname==='/agentes/dashboard')return r.respond({status:200,contentType:'text/html',body:'<!doctype html><html><head></head><body><h1>Inicio</h1><script src="/internal-messenger.js"></script></body></html>'});
+  if(u.pathname==='/internal-messenger.js')return r.respond({status:200,contentType:'text/javascript',body:await readFile(new URL('./public/internal-messenger.js',import.meta.url),'utf8')});
+  if(u.pathname.startsWith('/api/agent/whatsapp/')){const a=u.pathname.split('/').pop();
+   if(a==='messages')await new Promise(res=>setTimeout(res,500));
+   const body=a==='chats'?chats:a==='contacts'?[]:a==='messages'?(msgs[u.searchParams.get('chat')]||[]):{state:'ready'};
+   return r.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});}
+  if(u.pathname.startsWith('/api/'))return r.respond({status:200,contentType:'application/json',body:JSON.stringify({result:{data:{json:{currentEmail:'rafael@test',users:[],conversations:[]}}}})});
+  return r.respond({status:200,contentType:'text/javascript',body:''});
+ }catch{r.abort()}});
+ try{
+  await page.goto('https://example.test/agentes/dashboard');
+  await page.waitForSelector('.im-launch');await page.tap('.im-launch');
+  await page.waitForSelector('[data-chat="17745550101@c.us"]');
+  await page.evaluate(()=>document.querySelector('[data-chat="17745550101@c.us"]').click());
+  await page.waitForFunction(()=>document.querySelector('[data-messages]').textContent.includes('mensagem da conversa A'));
+  await page.evaluate(()=>document.querySelector('.im-person').click());
+  await page.evaluate(()=>document.querySelector('[data-chat="18576151921@c.us"]').click());
+  // Imediatamente apos trocar: nada da conversa A, e sim o aviso de carregando.
+  const during=await page.$eval('[data-messages]',e=>e.textContent);
+  assert.ok(!during.includes('conversa A'),during);
+  assert.match(during,/Carregando conversa/);
+  // Carrega direto (sem esperar polling de 15s): B aparece em ~1s.
+  await page.waitForFunction(()=>document.querySelector('[data-messages]').textContent.includes('mensagem da conversa B'),{timeout:3000});
+  assert.ok(!(await page.$eval('[data-messages]',e=>e.textContent)).includes('conversa A'));
+  // Voltar pra A usa cache: aparece na hora mesmo com rede lenta.
+  await page.evaluate(()=>document.querySelector('.im-person').click());
+  await page.evaluate(()=>document.querySelector('[data-chat="17745550101@c.us"]').click());
+  await page.waitForFunction(()=>document.querySelector('[data-messages]').textContent.includes('mensagem da conversa A'),{timeout:300});
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
 });
