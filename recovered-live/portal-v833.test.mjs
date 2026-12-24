@@ -59,3 +59,28 @@ test('mobile: toque longo com leve movimento abre 2a, 3a e 4a conversas com list
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('historico lento alem da primeira conversa: timeout, nova tentativa e carrega',async()=>{
+ const browser=await launchBrowser(),page=await browser.newPage(),errors=[];let slowOnce=true;
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.setViewport({width:1280,height:800});
+  await page.setRequestInterception(true);
+  page.on('request',async r=>{const u=new URL(r.url());try{
+   if(u.pathname==='/agentes/whatsapp')return r.respond({status:200,contentType:'text/html',body:renderWhatsAppPage()});
+   if(u.pathname==='/portal-version.json')return r.respond({status:200,contentType:'application/json',body:JSON.stringify({version:'v833'})});
+   if(u.pathname.startsWith('/api/agent/whatsapp/')){const a=u.pathname.split('/').pop();
+    if(a==='messages'&&u.searchParams.get('chat')==='18575550102@c.us'&&slowOnce){slowOnce=false;await new Promise(res=>setTimeout(res,4000));}
+    const body=a==='contacts'?[]:a==='chats'?chats:a==='messages'?[{id:'m9',direction:'received',text:'historico carregado',stamp:Date.now()}]:{state:'ready',number:'18574218325'};
+    return r.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});}
+   if(['/whatsapp-media-draft.js','/whatsapp-send-receipt.js'].includes(u.pathname))return r.respond({status:200,contentType:'text/javascript',body:await readFile(new URL('./public'+u.pathname,import.meta.url),'utf8')});
+   return r.respond({status:200,contentType:u.pathname.endsWith('.css')?'text/css':'text/javascript',body:''});
+  }catch{r.abort()}});
+  await page.goto('https://example.test/agentes/whatsapp');
+  await page.waitForSelector('.chat-row');
+  await page.evaluate(()=>{window.__affinityMsgTimeoutMs=800});
+  await page.click('[data-chat="18575550102@c.us"]');
+  await page.waitForFunction(()=>document.getElementById('messages').textContent.includes('historico carregado'),{timeout:8000});
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
