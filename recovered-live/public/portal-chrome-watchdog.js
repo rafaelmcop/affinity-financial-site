@@ -4,7 +4,7 @@
   // a partir do login (sem novo documento, a injeção do worker não roda).
   if (window.top !== window || window.affinityChromeWatchdog) return;
   window.affinityChromeWatchdog = true;
-  const VERSION = "20261223-home1";
+  const VERSION = "20261224-v832";
   const attempts = new Map();
   const loading = new Set();
   function eligible() {
@@ -58,6 +58,27 @@
     if (kind === "agent" && !document.getElementById("portal-ai-toolbar")) load("/portal-ai.js");
     if (kind === "agent" && !document.getElementById("portal-notifications")) load("/portal-notifications.js");
   }
+  // Atualizacao forcada: se o servidor publicou versao nova do portal,
+  // recarrega uma unica vez pra ninguem ficar preso em codigo antigo
+  // (cache do Safari / navegacao interna sem recarregar).
+  async function checkVersion() {
+    try {
+      const res = await fetch("/portal-version.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const server = (await res.json())?.version;
+      if (!server) return;
+      const seen = localStorage.getItem("affinityPortalVersion");
+      if (seen === server) return;
+      localStorage.setItem("affinityPortalVersion", server);
+      if (seen && sessionStorage.getItem("affinityPortalReloadedFor") !== server) {
+        sessionStorage.setItem("affinityPortalReloadedFor", server);
+        location.reload();
+      }
+    } catch {}
+  }
+  checkVersion();
+  setInterval(checkVersion, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
   check();
   setInterval(check, 1500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });

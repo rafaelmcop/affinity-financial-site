@@ -4,7 +4,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 // (navegacao SPA a partir do portal) e tela principal do WhatsApp nao abrindo
 // conversas no celular. Fixture com os assets reais do chrome, nao stubs.
 const chats=[1,2,3].map(i=>({chat:`1857555010${i}@c.us`,label:`Contato ${i}`,phone:`+1857555010${i}`,archived:false,isGroup:false,stamp:4-i,count:1}));
-const inject=`<script src="/portal-mobile.js?v=1" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/internal-messenger.js?v=20261223-home1" defer></script><script src="/agent-unified-menu.js?v=20261223-home1" defer></script><script src="/portal-chrome-watchdog.js?v=20261223-home1" defer></script>`;
+const inject=`<script src="/portal-mobile.js?v=1" defer></script><script src="/portal-notifications.js?v=6" defer></script><script src="/internal-messenger.js?v=20261224-v832" defer></script><script src="/agent-unified-menu.js?v=20261224-v832" defer></script><script src="/portal-chrome-watchdog.js?v=20261224-v832" defer></script>`;
 
 test('mobile: abre 3 conversas seguidas e chrome do portal some na home publica',async()=>{
  const browser=await launchBrowser(),page=await browser.newPage(),errors=[];
