@@ -4,7 +4,7 @@
   // a partir do login (sem novo documento, a injeção do worker não roda).
   if (window.top !== window || window.affinityChromeWatchdog) return;
   window.affinityChromeWatchdog = true;
-  const VERSION = "20261224-v832";
+  const VERSION = "20261224-v833";
   const attempts = new Map();
   const loading = new Set();
   function eligible() {
@@ -67,13 +67,15 @@
       if (!res.ok) return;
       const server = (await res.json())?.version;
       if (!server) return;
-      const seen = localStorage.getItem("affinityPortalVersion");
-      if (seen === server) return;
+      // Compara com a versao DESTA casca (nao com a ultima vista): quem esta
+      // preso em codigo antigo recarrega uma vez, com fura-cache na URL.
+      if (server === "v833") { localStorage.setItem("affinityPortalVersion", server); return; }
+      if (sessionStorage.getItem("affinityPortalReloadedFor") === server) return;
+      sessionStorage.setItem("affinityPortalReloadedFor", server);
       localStorage.setItem("affinityPortalVersion", server);
-      if (seen && sessionStorage.getItem("affinityPortalReloadedFor") !== server) {
-        sessionStorage.setItem("affinityPortalReloadedFor", server);
-        location.reload();
-      }
+      const u = new URL(location.href);
+      u.searchParams.set("portalv", server);
+      location.replace(u.toString());
     } catch {}
   }
   checkVersion();
@@ -82,6 +84,6 @@
   check();
   setInterval(check, 1500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-  window.addEventListener("pageshow", check);
+  window.addEventListener("pageshow", e => { check(); if (e.persisted) checkVersion(); });
   window.addEventListener("popstate", () => setTimeout(check, 300));
 })();

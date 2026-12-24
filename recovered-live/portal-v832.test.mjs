@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 import {renderWhatsAppPage} from './worker/affinity-agent-whatsapp-portal.js';
 
-// v832 (Rafael 2026-12-24): celular preso em codigo antigo (marcador v831 nao
+// v833 (Rafael 2026-12-24): celular preso em codigo antigo (marcador v831 nao
 // aparecia), agenda da semana sem deslizar pro lado (colunas compactadas
 // encaixando os 7 dias em qualquer tela).
 
@@ -20,20 +20,20 @@ test('agenda da semana encaixa sem rolagem lateral nem largura minima',async()=>
 test('atualizacao forcada: versao no servidor, checagem no cliente, reload unico',async()=>{
  const worker=await readFile(new URL('./worker/current-worker.js',import.meta.url),'utf8');
  assert.ok(worker.includes("url.pathname==='/portal-version.json'"),'sem rota de versao');
- assert.ok(worker.includes("version:'v832'"),'versao do servidor nao e v832');
- assert.ok(worker.includes("portalHtml.headers.set('cache-control','no-store')"),'HTML do portal sem no-store');
+ assert.ok(worker.includes("version:'v833'"),'versao do servidor nao e v833');
+ assert.ok(worker.includes("portalHtml.headers.set('cache-control','no-store, no-cache, must-revalidate')"),'HTML do portal sem no-store');
  assert.ok(!worker.includes('20261223-home1'),'script antigo ainda referenciado');
- assert.ok(worker.includes('20261224-v832'),'scripts sem versao nova');
+ assert.ok(worker.includes('20261224-v833'),'scripts sem versao nova');
  const watchdog=await readFile(new URL('./public/portal-chrome-watchdog.js',import.meta.url),'utf8');
  assert.ok(watchdog.includes('fetch("/portal-version.json", { cache: "no-store" })'),'cliente nao checa versao');
  assert.ok(watchdog.includes('affinityPortalReloadedFor'),'reload pode repetir em loop');
- assert.ok(watchdog.includes('20261224-v832'),'watchdog sem versao nova');
+ assert.ok(watchdog.includes('20261224-v833'),'watchdog sem versao nova');
  const menu=await readFile(new URL('./public/agent-unified-menu.js',import.meta.url),'utf8');
  assert.ok(!menu.includes('20261223-home1'),'menu ainda carrega balao antigo');
 });
 
-test('marcador v832 visivel no cabecalho do WhatsApp',()=>{
+test('marcador v833 visivel no cabecalho do WhatsApp',()=>{
  const page=renderWhatsAppPage();
- assert.ok(page.includes('>v832</span>'),'marcador v832 ausente');
+ assert.ok(page.includes('>v833</span>'),'marcador v833 ausente');
  assert.ok(!page.includes('>v831</span>'),'marcador antigo presente');
 });
