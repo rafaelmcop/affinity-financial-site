@@ -4,7 +4,7 @@
   // a partir do login (sem novo documento, a injeção do worker não roda).
   if (window.top !== window || window.affinityChromeWatchdog) return;
   window.affinityChromeWatchdog = true;
-  const VERSION = "20261220-ct";
+  const VERSION = "20261223-home1";
   const attempts = new Map();
   const loading = new Set();
   function eligible() {
@@ -29,9 +29,24 @@
     script.onerror = () => { loading.delete(src); script.remove(); };
     document.head.appendChild(script);
   }
+  const CHROME = "[data-affinity-messenger],.agent-menu-toggle,.agent-unified-side,.agent-account-menu,.agent-menu-backdrop,#portal-notifications,#portal-ai-toolbar";
+  function setChromeVisible(visible) {
+    document.querySelectorAll(CHROME).forEach(el => {
+      if (visible) {
+        if (el.dataset.affinityChromeHidden) { el.style.removeProperty("display"); delete el.dataset.affinityChromeHidden; }
+      } else if (!el.dataset.affinityChromeHidden) {
+        el.dataset.affinityChromeHidden = "1";
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
   function check() {
     const kind = eligible();
-    if (!kind || !document.body) return;
+    if (!document.body) return;
+    // Navegacao SPA do portal para pagina publica (home/landing): o chrome do
+    // portal (avatar, menu, balao, sino) nao pode ficar sobre a landing.
+    if (!kind) { setChromeVisible(false); return; }
+    setChromeVisible(true);
     if (kind === "agent" && !document.querySelector(".agent-menu-toggle")) load("/agent-unified-menu.js");
     const balloon = document.querySelector("[data-affinity-messenger] .im-launch");
     if (!balloon) load("/internal-messenger.js");

@@ -17,7 +17,7 @@ import "./chevron-right-DepQZrYR.js";
 import "./external-link-CEjUwZyT.js";
 import "./input-maK0rC7f.js";
 import "./send-u-E2Isyn.js";
-import WeeklyAgenda from "./AgentWeeklyAgenda.js?v=10";
+import WeeklyAgenda from "./AgentWeeklyAgenda.js?v=11";
 function H() {
   const [calendarVersion,setCalendarVersion]=k.useState(0);
   const birthdayNotices=i.agent.birthdayAlerts.useQuery(undefined,{refetchOnWindowFocus:true,staleTime:60000});
