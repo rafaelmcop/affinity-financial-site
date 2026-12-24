@@ -78,3 +78,37 @@ test('mobile: foto grande de celular e reduzida e enviada como JPEG',async()=>{
   assert.deepEqual(f.errors,[]);
  }finally{await f.browser.close();}
 });
+
+test('mobile: conversa filtrada abre no pointerup mesmo sem click, e Nova conversa invalida avisa',async()=>{
+ const f=await fixture();try{
+  // Busca filtrada + toque cujo click se perde (lista re-renderiza entre toque e click):
+  // o pointerup ja abre a conversa.
+  await f.page.type('#filter','Douglas');
+  await f.page.waitForSelector('[data-chat="17745550101@c.us"]');
+  await f.page.evaluate(()=>{
+   const b=document.querySelector('[data-chat="17745550101@c.us"]'),r=b.getBoundingClientRect();
+   const opts={bubbles:true,clientX:r.left+20,clientY:r.top+20,pointerId:1};
+   b.dispatchEvent(new PointerEvent('pointerdown',opts));
+   b.dispatchEvent(new PointerEvent('pointerup',opts));
+  });
+  await f.page.waitForFunction(()=>!document.getElementById('app').classList.contains('show-list'));
+  let s=await state(f.page);assert.match(s.name,/Douglas/);
+  // Caixa de mensagem presente na conversa aberta.
+  assert.equal(await f.page.$eval('#text',e=>getComputedStyle(e).display!=='none'),true);
+  // Volta pra lista e troca de conversa normalmente.
+  await f.page.tap('#menu');
+  await f.page.evaluate(()=>{const el=document.getElementById('filter');el.value='';el.dispatchEvent(new Event('input'))});
+  await f.page.waitForSelector('[data-chat="18576151921@c.us"]');
+  await f.page.tap('[data-chat="18576151921@c.us"]');
+  await f.page.waitForFunction(()=>!document.getElementById('app').classList.contains('show-list'));
+  s=await state(f.page);assert.match(s.name,/Outro|857/);
+  // Nova conversa com telefone invalido: erro visivel, nao volta pra lista em silencio.
+  await f.page.tap('#menu');
+  await f.page.tap('#newChat');
+  await f.page.type('#manual','123');
+  await f.page.tap('#openManual');
+  await f.page.waitForFunction(()=>document.getElementById('newError').style.display==='block');
+  assert.equal(await f.page.$eval('#newModal',e=>e.hidden),false);
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.browser.close();}
+});
