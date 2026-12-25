@@ -339,3 +339,10 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Publicado a partir da v838 (retry + pagina de erro HTML + logs ligados preservados): staging v839 versao 44441064 a 100%, assets agenda-v839/dashboard/site-branding/watchdog/menu; rollback republicar v838 (staging) / v836 (WhatsApp).
 - Verificacao ao vivo: /portal-version.json {"version":"v839"}; agenda-v839 servida com scrollbar-width none; site-branding ao vivo com fundo branco do logo; home 200 carregando ?v=839; /agentes/whatsapp redireciona ao login sem sessao.
 - Pendente: navegacao logada em largura de celular (agente principal) e reteste do Rafael (fechar/reabrir, agenda encaixada sem barra, WhatsApp v839 verde com "<- Menu" voltando ao portal, logo visivel na home). Nao declarar corrigido antes do reteste dele.
+
+## 2026-12-25 — Erro de login após v837 (Muse)
+
+- Rafael relatou 10:52 EST "Unable to transform response from server" ao logar no Portal do Agente, ~3 min após deploy v837 (15:49:55 UTC); padrão igual ao dashboard 503 ~1 min após v836 — janela de propagação do deploy devolvendo erro genérico em texto, que o cliente tRPC não transforma.
+- Verificação ~10:54–10:58 EST: POST /api/trpc/agent.login (credencial inválida e e-mail do Rafael com senha errada) responde 401 JSON correto "Credenciais inválidas" em 1–3 s; home/login 200 HTML, dashboard/WhatsApp 302 sem sessão, /portal-version.json v837, agenda-v836.js 200 text/javascript. Bindings do Worker íntegros. Sem rollback: API saudável, rollback só abriria nova janela de propagação.
+- Pendente: prova de login real logado (navegador com login salvo) e reteste do Rafael. Não chamar de corrigido até lá.
+
