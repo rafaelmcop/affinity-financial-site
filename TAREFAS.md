@@ -346,3 +346,10 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Verificação ~10:54–10:58 EST: POST /api/trpc/agent.login (credencial inválida e e-mail do Rafael com senha errada) responde 401 JSON correto "Credenciais inválidas" em 1–3 s; home/login 200 HTML, dashboard/WhatsApp 302 sem sessão, /portal-version.json v837, agenda-v836.js 200 text/javascript. Bindings do Worker íntegros. Sem rollback: API saudável, rollback só abriria nova janela de propagação.
 - Pendente: prova de login real logado (navegador com login salvo) e reteste do Rafael. Não chamar de corrigido até lá.
 
+## 2026-12-25 — WhatsApp v840: remoção do botão "← Menu" (publicada)
+
+- Responsável: Muse (James), a pedido de Rafael (2026-12-25 11:27 EST): tudo funcionando, mas o botão "← Menu" à esquerda no WhatsApp atrapalha; o menu flutuante no topo do site já basta.
+- Mudança: removido o botão "← Menu" da lista de conversas e de dentro da conversa, só isso. Marcador verde subiu pra v840. Lista, abertura, histórico, busca, acentos, balão, agenda encaixada, logo e a proteção v838 (retry/página de erro/logs) intactos.
+- Publicação: somente o Worker `affinity-agent-whatsapp-portal` (site principal não tocado, segue v839), versão f6b27490 a 100%. Rollback: republicar a v839 do WhatsApp.
+- Verificação ao vivo: bundle servido com v840, sem "back-menu", sem v839; home 200; /portal-version.json v839; WhatsApp sem sessão redireciona ao login.
+- Pendente: reteste de Rafael no celular (v840 verde, sem o botão, conversas abrindo com histórico).
