@@ -323,3 +323,9 @@ Estados: `em andamento` · `em revisão` · `integrada` · `publicada` ·
 - Republicacao v837: mesmo conteudo da v836 (agenda AgentWeeklyAgenda-v836.js anti-cache, dashboard importando arquivo novo, watchdog/menu) com versao v837 no bundle/watchdog/menu, staging versao f8f98894 a 100%; rollback republicar v835 (412349b9).
 - Verificacao ao vivo: /portal-version.json {"version":"v837"}; /agentes/dashboard responde pagina (sem login, SPA/home, sem download .txt); watchdog v837 ao vivo; agenda-v836 e dashboard JS ao vivo com import correto.
 - Pendente: reteste do Rafael logado no celular (reabrir portal, agenda 7 dias encaixados sem deslizar, WhatsApp v836 verde seta/acentos). Nao declarar corrigido antes do reteste dele. Causa exata do 503 da v836 nao isolada (suspeita: janela de propagacao do deploy); se repetir na v837, rollback v835 e investigar logs.
+
+## 2026-12-25 — Erro de login após v837 (Muse)
+
+- Rafael relatou 10:52 EST "Unable to transform response from server" ao logar no Portal do Agente, ~3 min após deploy v837 (15:49:55 UTC); padrão igual ao dashboard 503 ~1 min após v836 — janela de propagação do deploy devolvendo erro genérico em texto, que o cliente tRPC não transforma.
+- Verificação ~10:54–10:58 EST: POST /api/trpc/agent.login (credencial inválida e e-mail do Rafael com senha errada) responde 401 JSON correto "Credenciais inválidas" em 1–3 s; home/login 200 HTML, dashboard/WhatsApp 302 sem sessão, /portal-version.json v837, agenda-v836.js 200 text/javascript. Bindings do Worker íntegros. Sem rollback: API saudável, rollback só abriria nova janela de propagação.
+- Pendente: prova de login real logado (navegador com login salvo) e reteste do Rafael. Não chamar de corrigido até lá.
