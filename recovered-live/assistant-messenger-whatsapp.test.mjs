@@ -113,3 +113,25 @@ test('retorno pela ponte real: auditoria sem receivedIncluded espelha resposta d
   assert.equal(rows[0].body,'Oi, ja subi a apolice');
  }finally{f.close();}
 });
+
+test('inbound image is stored for the balloon and old [Imagem] fetches on demand',async()=>{
+ const f=fixture();try{
+  const audit=async()=>({messages:[
+   {cursor:1,direction:'received',id:'img-1',phone:'18575550100@c.us',body:'[Imagem]',mediaKind:'image',mime:'image/jpeg',data:'iVBORw=='},
+   {cursor:2,direction:'received',id:'img-2',phone:'18575550100@c.us',body:'[Imagem]',mediaKind:'image',mime:'image/jpeg',mediaState:'pending'}
+  ],more:false});
+  const first=await syncAssistantWhatsappInbound(f.env,'a@example.invalid',{audit});
+  assert.equal(first.inserted,2);
+  const image=await assistantWhatsappAudio(f.env,{messageId:1,viewer:'a@example.invalid'});
+  assert.equal(image.mime,'image/jpeg');assert.equal(image.data,'iVBORw==');assert.equal(image.kind,'image');
+  assert.equal(await assistantWhatsappAudio(f.env,{messageId:1,viewer:'b@example.invalid'}),null);
+  // Mensagem antiga sem bytes: busca na ponte sob demanda e guarda.
+  const calls=[];
+  f.env.WHATSAPP_RELAY={fetch:async(url)=>{calls.push(String(url));return new Response(new Uint8Array([137,80,78,71]),{headers:{'content-type':'image/png'}});}};
+  const fetched=await assistantWhatsappAudio(f.env,{messageId:2,viewer:'a@example.invalid'});
+  assert.equal(fetched.mime,'image/png');assert.equal(fetched.data,'iVBORw==');
+  assert.equal(calls.length,1);assert.match(calls[0],/\/media\?id=img-2$/);
+  const again=await assistantWhatsappAudio(f.env,{messageId:2,viewer:'a@example.invalid'});
+  assert.equal(again.data,'iVBORw==');assert.equal(calls.length,1);
+ }finally{f.close();}
+});

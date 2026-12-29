@@ -781,6 +781,10 @@ function describeApplicationParent(row,parent,feminine=false){
       applicationRevision=row.revision||"";
       document.getElementById('application-license-current')?.remove();if(row.submissionLicense){const info=document.createElement('p');info.id='application-license-current';info.style.cssText='padding:14px;background:#edf6f0;border:1px solid #a1c3ac;border-radius:8px;color:#183d2a';info.textContent='Submetida sob a licença de '+row.submissionLicense.agentName+(row.submissionLicense.licenseNumber?' · Licença / agente: '+row.submissionLicense.licenseNumber:'');document.getElementById('form-card').prepend(info);const change=document.createElement('button');change.type='button';change.textContent='Editar licença da submissão';change.onclick=()=>void openLicenseSubmission(row.id,async()=>{await edit({id:row.id});await load();});info.append(document.createElement('br'),change);}
       unsavedChanges=false;
+      prefillManualFields.clear();
+      document.querySelectorAll('.prefilled-old').forEach(el=>el.classList.remove('prefilled-old'));
+      if(typeof hidePrefillSuggestions==='function')hidePrefillSuggestions();
+      if(typeof prefillNote==='function')prefillNote('');
       document.getElementById('application-retention-current')?.remove();
       if(row.retention){const warning=document.createElement('p');warning.id='application-retention-current';warning.setAttribute('role','status');warning.style.cssText='padding:14px;background:#fff6db;color:#14233b;border:1px solid #b98b26;border-radius:8px';warning.textContent=row.retention.label+' · Restam '+row.retention.daysRemaining+' dia(s). Exclusão: '+new Date(row.retention.expiresAt).toLocaleString('pt-BR',{timeZone:'America/New_York'})+' (Nova York).';document.getElementById('form-card')?.prepend(warning);}
 
@@ -1382,10 +1386,12 @@ function describeApplicationParent(row,parent,feminine=false){
     });
   }).observe($("list"), { childList: true, subtree: true });
   function render() {
+    // Ficha nunca some (Rafael, 2026-12-28): concluida/submetida aparece em
+    // Concluidas mesmo vinculada a apolice antiga (ex.: lapsada) ou nova.
+    // Antes, status completed/submitted_elsewhere e submitted com
+    // matchedPolicyId/policyNumber nao apareciam em nenhuma aba.
     const categoryRows = rows.filter(r =>
-      tab === "completed"
-        ? r.status === "submitted" && !r.policyNumber && !r.matchedPolicyId
-        : r.status === "draft"
+      tab === "completed" ? r.status !== "draft" : r.status === "draft"
     );
     const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     const query=normalize($("application-search")?.value),phoneQuery=/^[+\d\s().-]+$/.test(query)?query.replace(/\D/g,''):'';
@@ -1403,7 +1409,7 @@ function describeApplicationParent(row,parent,feminine=false){
       ? data
           .map(
             r =>
-              `<article class="application"><div class="toolbar"><div><strong>${esc(r.clientName || "Rascunho sem nome")}</strong><div class="muted">${esc(r.clientEmail || "E-mail não informado")}</div>${r.createdAt ? `<div class="muted">Criada em: ${esc(usDate(r.applicationDate||String(r.createdAt).slice(0,10)))}</div>` : ""}${r.serviceDate ? `<div class="muted">Atendimento inicial: ${esc(usDate(r.serviceDate))}</div>` : ""}</div><span class="pill">${r.status === "draft" ? "Em andamento" : "Concluída · aguardando apólice"}</span></div>${r.status === "submitted" ? `<div class="application-summary"><div><small>Telefone</small><strong>${esc(formatPhone(r.clientPhone) || "Não informado")}</strong></div><div><small>Produto</small><strong>${esc(r.productInterest || "Não informado")}</strong></div><div><small>Target premium anual</small><strong>${esc(usd(Number(r.targetPremium || 0) || currencyNumber(r.premiumBudget) * 12) || "$0.00")}</strong></div></div>` : ""}${r.retention?`<p class="application-retention" role="status" style="padding:12px;border:1px solid #b98b26;border-radius:8px;background:#fff6db;color:#14233b">${esc(r.retention.label)} · Restam ${Number(r.retention.daysRemaining)} dia(s). Exclusão prevista: ${esc(new Date(r.retention.expiresAt).toLocaleString('pt-BR',{timeZone:'America/New_York'}))}.</p>`:""}<div class="actions"><button data-access-feature="application_create" data-edit="${r.id}">Alterar</button><button data-pdf="${r.id}">Gerar PDF</button><button data-access-feature="application_create" data-license="${r.id}">Submetida sob outra licença</button>${r.status === "draft" && r.clientToken ? `<button data-share="${r.id}">Link privado do cliente</button>` : ""}<button data-delete-request="${r.id}" ${Number(r.deletionPending) ? "disabled" : ""}>${Number(r.deletionPending) ? "Exclusão aguardando análise" : "Excluir ou solicitar exclusão"}</button>${r.status === "draft" ? `<button data-access-feature="application_create" class="primary" data-submit="${r.id}">Concluir aplicação</button>` : ""}</div></article>`
+              `<article class="application"><div class="toolbar"><div><strong>${esc(r.clientName || "Rascunho sem nome")}</strong><div class="muted">${esc(r.clientEmail || "E-mail não informado")}</div>${r.createdAt ? `<div class="muted">Criada em: ${esc(usDate(r.applicationDate||String(r.createdAt).slice(0,10)))}</div>` : ""}${r.serviceDate ? `<div class="muted">Atendimento inicial: ${esc(usDate(r.serviceDate))}</div>` : ""}</div><span class="pill">${r.status === "draft" ? "Em andamento" : r.status === "submitted_elsewhere" ? "Submetida sob outra licença" : r.status === "completed" || r.matchedPolicyId || r.policyNumber ? "Concluída · apólice vinculada" : "Concluída · aguardando apólice"}</span></div>${r.status !== "draft" ? `<div class="application-summary"><div><small>Telefone</small><strong>${esc(formatPhone(r.clientPhone) || "Não informado")}</strong></div><div><small>Produto</small><strong>${esc(r.productInterest || "Não informado")}</strong></div><div><small>Target premium anual</small><strong>${esc(usd(Number(r.targetPremium || 0) || currencyNumber(r.premiumBudget) * 12) || "$0.00")}</strong></div></div>` : ""}${r.retention?`<p class="application-retention" role="status" style="padding:12px;border:1px solid #b98b26;border-radius:8px;background:#fff6db;color:#14233b">${esc(r.retention.label)} · Restam ${Number(r.retention.daysRemaining)} dia(s). Exclusão prevista: ${esc(new Date(r.retention.expiresAt).toLocaleString('pt-BR',{timeZone:'America/New_York'}))}.</p>`:""}<div class="actions"><button data-access-feature="application_create" data-edit="${r.id}">Alterar</button><button data-pdf="${r.id}">Gerar PDF</button><button data-access-feature="application_create" data-license="${r.id}">Submetida sob outra licença</button>${r.status === "draft" && r.clientToken ? `<button data-share="${r.id}">Link privado do cliente</button>` : ""}<button data-delete-request="${r.id}" ${Number(r.deletionPending) ? "disabled" : ""}>${Number(r.deletionPending) ? "Exclusão aguardando análise" : "Excluir ou solicitar exclusão"}</button>${r.status === "draft" ? `<button data-access-feature="application_create" class="primary" data-submit="${r.id}">Concluir aplicação</button>` : ""}</div></article>`
           )
           .join("")
       : '<div class="empty">'+(invalidPeriod?'A data final deve ser igual ou posterior à data inicial.':query||from||to?'Nenhuma aplicação encontrada para estes filtros.':'Nenhuma aplicação nesta categoria.')+'</div>';
@@ -1485,6 +1491,179 @@ function describeApplicationParent(row,parent,feminine=false){
   }
   async function openLicenseSubmission(id,afterSave=load){try{const row=await api('agent.getApplication',{id:Number(id)}),module=await import('/application-submission-license.js?v=1');module.openSubmissionLicense(row,async values=>{await api('agent.saveApplication',{id:row.id,action:'record_submission_license',...values,expectedRevision:row.revision},true);notice('Submissão registrada. A ficha e os documentos permanecem no cadastro do cliente.');await afterSave();});}catch(error){notice(error.message,true);}}
   $("list").addEventListener('click',event=>{const button=event.target.closest('[data-license]');if(button)void openLicenseSubmission(Number(button.dataset.license));});
+  // Cliente ja cadastrado (Rafael, 2026-12-28): ao digitar o nome numa
+  // aplicacao nova, identificar ficha/apolice existente (mesmo lapsada, ou
+  // cliente que ja tem apolice e esta fazendo outra), pre-preencher o que ja
+  // esta cadastrado em amarelo para revisar/atualizar e manter a ficha nova
+  // em andamento ate concluir. Apolice antiga e so referencia: nada e
+  // apagado, fundido ou sobrescrito sem o agente revisar.
+  const prefillManualFields = new Set();
+  let prefillDataPromise = null, prefillTimer = null, prefillSeq = 0;
+  document.head.insertAdjacentHTML('beforeend','<style>.prefilled-old{background:#fff6db!important;border-color:#b98b26!important}#application-prefill-suggestions{display:grid;gap:4px;margin-top:6px}#application-prefill-suggestions button{text-align:left;display:grid;gap:3px;background:#fff;color:#173348;border:1px solid #8196ab;border-radius:8px;padding:10px;cursor:pointer}#application-prefill-note{padding:12px;border:1px solid #b98b26;border-radius:8px;background:#fff6db;color:#14233b;margin:12px 0}</style>');
+  const prefillNormalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const prefillNameMatches = (name, query) => {
+    const words = prefillNormalize(name).split(' ').filter(Boolean);
+    const tokens = prefillNormalize(query).split(' ').filter(t => t.length >= 2 && !['da','de','do','das','dos','e'].includes(t));
+    return tokens.length > 0 && tokens.every(t => words.some(w => w.startsWith(t)));
+  };
+  const policyStatusLabel = status => {
+    const v = String(status || '').toLowerCase();
+    if (/lapse|lapsad|cancel/.test(v)) return 'apólice antiga lapsada (só referência)';
+    if (/inforce|active|ativa|vigente/.test(v)) return 'já tem apólice ativa (referência)';
+    return status ? 'apólice cadastrada: ' + status + ' (referência)' : 'apólice cadastrada (referência)';
+  };
+  function prefillSources() {
+    if (!prefillDataPromise) {
+      prefillDataPromise = Promise.allSettled([
+        rows.length ? Promise.resolve(rows) : api('agent.listApplications'),
+        api('agent.listPolicies')
+      ]).then(([apps, policies]) => ({
+        applications: apps.status === 'fulfilled' && Array.isArray(apps.value) ? apps.value : [],
+        policies: policies.status === 'fulfilled' && Array.isArray(policies.value) ? policies.value : []
+      }));
+    }
+    return prefillDataPromise;
+  }
+  async function prefillCandidates(query) {
+    const [{ applications, policies }, materials] = await Promise.all([
+      prefillSources(),
+      fetch('/api/materials/clients?q=' + encodeURIComponent(query), { credentials: 'same-origin', cache: 'no-store' })
+        .then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] }))
+    ]);
+    const byKey = new Map();
+    const add = candidate => {
+      const key = prefillNormalize(candidate.name) + '|' + String(candidate.email || '').toLowerCase();
+      const existing = byKey.get(key);
+      if (!existing) { byKey.set(key, candidate); return; }
+      existing.applicationId = existing.applicationId || candidate.applicationId;
+      existing.policyStatus = existing.policyStatus || candidate.policyStatus;
+      existing.data = { ...candidate.data, ...existing.data };
+      existing.sources = [...new Set([...existing.sources, ...candidate.sources])];
+    };
+    for (const row of applications) {
+      if (!prefillNameMatches(row.clientName, query)) continue;
+      if (Number(row.id) === Number($('id').value)) continue;
+      add({ name: row.clientName, email: row.clientEmail || '', applicationId: Number(row.id),
+        sources: ['ficha anterior' + (row.status === 'draft' ? ' em andamento' : ' concluída')],
+        data: { clientName: row.clientName, clientEmail: row.clientEmail, clientPhone: row.clientPhone, birthDate: row.birthDate, address: row.address, city: row.city, state: row.state, zipCode: row.zipCode } });
+    }
+    for (const row of policies) {
+      if (!prefillNameMatches(row.clientName, query)) continue;
+      add({ name: row.clientName, email: row.clientEmail || '', policyStatus: row.status || '',
+        sources: [policyStatusLabel(row.status)],
+        data: { clientName: row.clientName, clientEmail: row.clientEmail, clientPhone: row.clientPhone, birthDate: row.birthDate } });
+    }
+    for (const row of materials.items || []) {
+      if (!prefillNameMatches(row.name, query)) continue;
+      add({ name: row.name, email: row.email || '', sources: ['cliente cadastrado'],
+        data: { clientName: row.name, clientEmail: row.email, address: row.address } });
+    }
+    return [...byKey.values()].slice(0, 8);
+  }
+  function prefillNote(text) {
+    let note = document.getElementById('application-prefill-note');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'application-prefill-note';
+      note.setAttribute('role', 'status');
+      $('form-card')?.prepend(note);
+    }
+    note.textContent = text;
+    note.hidden = !text;
+  }
+  function applyPrefill(data, candidate) {
+    let filled = 0;
+    for (const field of inputs) {
+      if (field.id === 'clientName' || field.id === 'applicationDate' || field.id === 'serviceDate') continue;
+      const value = data[field.id];
+      if (value === null || value === undefined || String(value).trim() === '') continue;
+      if (prefillManualFields.has(field.id)) continue;
+      if (String(field.value || '').trim() !== '' && !field.classList.contains('prefilled-old')) continue;
+      if (field.tagName === 'SELECT' && ![...field.options].some(o => o.value === String(value))) continue;
+      field.value = value;
+      field.classList.add('prefilled-old');
+      filled++;
+    }
+    if (Array.isArray(data.beneficiaries) && data.beneficiaries.some(b => String(b.name || '').trim()) &&
+        !beneficiaries.some(b => String(b.name || '').trim())) {
+      beneficiaries = data.beneficiaries;
+    }
+    if (Array.isArray(data.contacts) && data.contacts.length && !contacts.length) contacts = data.contacts;
+    applyFieldFormats();
+    renderRepeats();
+    updateParents(); updateDriver(); updateHealth(); updateDoctor(); updateInsurance(); updateHeight(); updateBirthPlace();
+    unsavedChanges = true;
+    const reference = candidate.policyStatus ? ' ' + policyStatusLabel(candidate.policyStatus) + '.' : '';
+    prefillNote('Cliente já cadastrado: ' + filled + ' campo(s) pré-preenchido(s) em amarelo com os dados antigos — revise e atualize o que mudou (ao editar, o amarelo sai).' + reference + ' Esta ficha nova fica em andamento até você concluir; nada da ficha/apólice antiga foi apagado.');
+    showSaveStatus('Dados antigos pré-preenchidos em amarelo. Revise, complete o que falta e salve a ficha em andamento.');
+  }
+  async function choosePrefillCandidate(candidate) {
+    hidePrefillSuggestions();
+    let data = { ...candidate.data };
+    if (candidate.applicationId) {
+      try {
+        const full = await api('agent.getApplication', { id: candidate.applicationId });
+        data = { ...data, ...full };
+        delete data.id; delete data.attachments; delete data.clientToken; delete data.accessCode;
+      } catch (error) {
+        notice('Não foi possível carregar a ficha anterior completa: ' + error.message, true);
+      }
+    }
+    $('clientName').value = candidate.name;
+    $('application-client-details').textContent = candidate.name;
+    applyPrefill(data, candidate);
+  }
+  function hidePrefillSuggestions() {
+    const box = document.getElementById('application-prefill-suggestions');
+    if (box) { box.hidden = true; box.replaceChildren(); }
+  }
+  function showPrefillSuggestions(candidates) {
+    let box = document.getElementById('application-prefill-suggestions');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'application-prefill-suggestions';
+      box.setAttribute('role', 'listbox');
+      box.setAttribute('aria-label', 'Clientes já cadastrados');
+      $('clientName').closest('label')?.after(box);
+    }
+    box.replaceChildren();
+    for (const candidate of candidates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('role', 'option');
+      const title = document.createElement('strong');
+      title.textContent = candidate.name;
+      const detail = document.createElement('small');
+      detail.textContent = [candidate.sources.join(' · '), candidate.email].filter(Boolean).join(' — ') + ' — toque para pré-preencher em amarelo';
+      button.append(title, detail);
+      button.onclick = () => void choosePrefillCandidate(candidate);
+      box.append(button);
+    }
+    box.hidden = !candidates.length;
+  }
+  inputs.forEach(field => {
+    const markManual = () => {
+      if (field.id !== 'clientName') prefillManualFields.add(field.id);
+      field.classList.remove('prefilled-old');
+    };
+    field.addEventListener('input', markManual);
+    field.addEventListener('change', markManual);
+  });
+  $('clientName').addEventListener('input', () => {
+    const query = $('clientName').value.trim();
+    clearTimeout(prefillTimer);
+    const seq = ++prefillSeq;
+    if (query.length < 3) { hidePrefillSuggestions(); return; }
+    prefillTimer = setTimeout(async () => {
+      try {
+        const candidates = await prefillCandidates(query);
+        if (seq !== prefillSeq) return;
+        // Nao sugerir a propria pessoa ja escolhida com nome completo igual
+        // e todos os campos ja pre-preenchidos: a lista some apos a escolha.
+        showPrefillSuggestions(candidates.filter(c => prefillNormalize(c.name) !== prefillNormalize(query) || !$('form').querySelector('.prefilled-old')));
+      } catch { hidePrefillSuggestions(); }
+    }, 250);
+  });
   async function load() {
     if(newApplicationView) return;
     try {
