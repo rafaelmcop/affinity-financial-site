@@ -9,9 +9,12 @@
 //   WhatsApp dela ("💬 Rafael Cunha") — nunca "Portal Affinity"
 //   (correcao de Rafael 2026-12-19 02:11 ET);
 // - anexo e so passagem: nada duradouro no portal apos a entrega; fica apenas
-//   o registro da mensagem. Audio recebido: guardado temporariamente (base64,
-//   expira em 7 dias) somente para tocar no Messenger, se a ponte entregar os
-//   bytes; sem bytes, fica o registro "[audio recebido no WhatsApp]".
+//   o registro da mensagem. Audio e imagem recebidos: guardados
+//   temporariamente (base64, expira em 7 dias) somente para tocar/mostrar no
+//   Messenger/balao, se a ponte entregar os bytes; sem bytes, fica o registro
+//   "[audio recebido no WhatsApp]"/"[Imagem]" e a busca sob demanda tenta a
+//   ponte de novo quando o agente abre a conversa (Rafael, 2026-12-28:
+//   imagem da assistente aparecia so como "[Imagem]" no balao).
 //
 // Somente assistente vinculada ativa com whatsappPhone recebe; conversa
 // agente<->agente e admin nunca disparam. Nunca registrar numero/corpo em log.
@@ -140,20 +143,24 @@ export async function syncAssistantWhatsappInbound(env,owner,{audit=null}={}){
     if(matches.length!==1)continue; // ambiguo ou desconhecido: nao entrega
     const assistant=matches[0];
     const kind=message.mediaKind||null;
-    let audioData=kind==='audio'&&(message.data||message.mediaData)?String(message.data||message.mediaData):null;
-    if(kind==='audio'&&!audioData&&message.mediaState==='ready'){
-     // Ponte guarda os bytes e serve em /media?id=; busca para o player.
+    // Colunas legadas audioMime/audioData guardam a midia temporaria
+    // (audio ou imagem) ate o bundle renomear; o procedimento ja publicado
+    // crm.internalMessageAudio le essas colunas e devolve {mime,data}.
+    let mediaData=(kind==='audio'||kind==='image')&&(message.data||message.mediaData)?String(message.data||message.mediaData):null;
+    if((kind==='audio'||kind==='image')&&!mediaData&&message.mediaState==='ready'){
+     // Ponte guarda os bytes e serve em /media?id=; busca para o player/img.
      // Se a ponte recusar (modo send), fica so o registro no Messenger.
      try{
       const mediaUrl=new URL('/media',env.WHATSAPP_BRIDGE_URL);
       mediaUrl.searchParams.set('id',String(message.id));
       const mr=await bridgeFetch(env)(mediaUrl,{headers:{authorization:await authorization(env,owner)},signal:AbortSignal.timeout(15000)});
-      if(mr.ok){const buf=new Uint8Array(await mr.arrayBuffer());if(buf.length&&buf.length<=16*1024*1024){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));audioData=btoa(bin);}}
+      const limit=kind==='image'?8*1024*1024:16*1024*1024;
+      if(mr.ok){const buf=new Uint8Array(await mr.arrayBuffer());if(buf.length&&buf.length<=limit){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));mediaData=btoa(bin);}}
      }catch{}
     }
-    const body=String(message.body||'').trim()||(kind==='audio'?'[áudio recebido no WhatsApp]':kind?`[arquivo recebido no WhatsApp: ${message.filename||kind}]`:'[mensagem recebida no WhatsApp]');
+    const body=String(message.body||'').trim()||(kind==='audio'?'[áudio recebido no WhatsApp]':kind==='image'?'[Imagem]':kind?`[arquivo recebido no WhatsApp: ${message.filename||kind}]`:'[mensagem recebida no WhatsApp]');
     const marker=await env.DB.prepare("INSERT OR IGNORE INTO portalMessageWhatsapp(owner,direction,externalId,status,mediaKind,filename,audioMime,audioData,expiresAt) VALUES(?,'in',?,'received',?,?,?,?,datetime('now','+7 days'))")
-     .bind(owner,String(message.id).slice(0,300),kind,message.filename||null,audioData?(message.mime||'audio/ogg'):null,audioData).run();
+     .bind(owner,String(message.id).slice(0,300),kind,message.filename||null,mediaData?(message.mime||(kind==='image'?'image/jpeg':'audio/ogg')):null,mediaData).run();
     if(!marker.meta?.changes)continue; // ja espelhada
     const saved=await env.DB.prepare("INSERT INTO portalMessages(senderEmail,recipientEmail,body,senderMode) VALUES(?,?,?,'assistant')")
      .bind(assistant.email.toLowerCase(),owner,body.slice(0,10000)).run();
@@ -170,13 +177,35 @@ export async function syncAssistantWhatsappInbound(env,owner,{audit=null}={}){
  return{inserted};
 }
 
-// Audio recebido guardado temporariamente para o player do Messenger.
-// Somente os dois participantes da conversa podem ler.
-export async function assistantWhatsappAudio(env,{messageId,viewer}){
+// Midia recebida (audio/imagem) guardada temporariamente para o
+// player/imagem do Messenger e do balao. Somente os dois participantes da
+// conversa podem ler. Mensagem antiga espelhada sem bytes (ex.: "[Imagem]"
+// antes desta correcao) busca os bytes na ponte sob demanda e guarda.
+export async function assistantWhatsappMedia(env,{messageId,viewer}){
  await assistantMessengerWhatsappSchema(env);
- const row=await env.DB.prepare("SELECT w.audioMime,w.audioData,m.senderEmail,m.recipientEmail FROM portalMessageWhatsapp w JOIN portalMessages m ON m.id=w.messageId WHERE w.messageId=? AND w.direction='in' AND w.audioData IS NOT NULL AND (w.expiresAt IS NULL OR w.expiresAt>datetime('now'))").bind(Number(messageId)).first();
+ const row=await env.DB.prepare("SELECT w.owner,w.externalId,w.mediaKind,w.filename,w.audioMime,w.audioData,w.expiresAt,m.senderEmail,m.recipientEmail FROM portalMessageWhatsapp w JOIN portalMessages m ON m.id=w.messageId WHERE w.messageId=? AND w.direction='in'").bind(Number(messageId)).first();
  if(!row)return null;
  const who=String(viewer||'').toLowerCase();
  if(who!==row.senderEmail.toLowerCase()&&who!==row.recipientEmail.toLowerCase())return null;
- return{mime:row.audioMime||'audio/ogg',data:row.audioData};
+ if(row.audioData&&(!row.expiresAt||row.expiresAt>new Date().toISOString().replace('T',' ').slice(0,19))){
+  return{mime:row.audioMime||(row.mediaKind==='image'?'image/jpeg':'audio/ogg'),data:row.audioData,kind:row.mediaKind||null,filename:row.filename||null};
+ }
+ if(!['audio','image'].includes(row.mediaKind)||!row.externalId||!env.WHATSAPP_BRIDGE_URL||!env.WHATSAPP_BRIDGE_SECRET)return null;
+ try{
+  const mediaUrl=new URL('/media',env.WHATSAPP_BRIDGE_URL);
+  mediaUrl.searchParams.set('id',String(row.externalId));
+  const mr=await bridgeFetch(env)(mediaUrl,{headers:{authorization:await authorization(env,row.owner)},signal:AbortSignal.timeout(15000)});
+  if(!mr.ok)return null;
+  const limit=row.mediaKind==='image'?8*1024*1024:16*1024*1024;
+  const buf=new Uint8Array(await mr.arrayBuffer());
+  if(!buf.length||buf.length>limit)return null;
+  let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));
+  const data=btoa(bin);
+  const mime=String(mr.headers?.get?.('content-type')||'').split(';')[0].trim()||row.audioMime||(row.mediaKind==='image'?'image/jpeg':'audio/ogg');
+  await env.DB.prepare("UPDATE portalMessageWhatsapp SET audioMime=?,audioData=?,expiresAt=datetime('now','+7 days') WHERE messageId=? AND direction='in'").bind(mime,data,Number(messageId)).run();
+  return{mime,data,kind:row.mediaKind,filename:row.filename||null};
+ }catch{return null;}
 }
+// Nome antigo mantido: o procedimento ja publicado crm.internalMessageAudio
+// chama esta funcao e devolve {mime,data} tambem para imagem.
+export const assistantWhatsappAudio=assistantWhatsappMedia;

@@ -105,3 +105,15 @@ test('mobile: tocar no nome abre a conversa visivel, sem pilula WhatsApp na barr
  assert.match(ui,/im-selected/);
  assert.match(ui,/\$\('\.im-person'\)\.onclick=\(\)=>panel\.classList\.remove\('im-selected'\)/);
 });
+
+test('balloon shows received WhatsApp image instead of bare [Imagem]',()=>{
+ const ui=readFileSync(new URL('./public/internal-messenger.js',import.meta.url),'utf8');
+ // Aba Equipe (assistente pelo WhatsApp): [Imagem] vira imagem clicavel
+ // buscada pelo procedimento ja publicado, com ampliacao em nova aba.
+ assert.match(ui,/crm\.internalMessageAudio/);
+ assert.match(ui,/Carregando imagem/);
+ assert.match(ui,/Imagem recebida no WhatsApp/);
+ assert.match(ui,/Toque para ampliar/);
+ // Aba WhatsApp: imagem clicavel e placeholder com nova tentativa.
+ assert.match(ui,/Imagem ainda carregando/);
+});
